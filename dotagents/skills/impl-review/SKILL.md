@@ -207,7 +207,7 @@ PROMPT
 
 `<root>` is `git rev-parse --show-toplevel` (`pwd` outside a git repo) and `<stamp>` is `date +%Y%m%d-%H%M%S` followed by `-<topic>` (a 2-4 word kebab-case slug of the task, e.g. `20261106-104931-ci-gate-paths`), so parallel sessions never share a file; run both first and write them literally into the path. `-o` saves the reviewer's final message (the findings, without tool-call traces) to the project's `tmp/`, because the background task's output file sits in a per-session temp directory that does not survive. `-C <root>` makes the project the reviewer's working root wherever the session started; still give every path in the prompt as an absolute path under `<root>`.
 
-`~/.codex/config.toml` leaves the daily model to Codex's default at medium effort, so the review pins both. `<model>` is the newest Astra, Codex's most capable tier, read from Codex's model catalog (a lower `priority` is newer); resolve it first and write it literally, like `<stamp>`:
+The daily model and effort in `~/.codex/config.toml` are not tuned for reviews, so the review pins both. `<model>` is the newest Astra, Codex's most capable tier, read from Codex's model catalog (a lower `priority` is newer); resolve it first and write it literally, like `<stamp>`:
 
 ```bash
 jq -r '[.models[] | select(.slug | test("^gpt-[0-9.]+-astra$"))] | sort_by(.priority)[0].slug // empty' ~/.codex/models_cache.json

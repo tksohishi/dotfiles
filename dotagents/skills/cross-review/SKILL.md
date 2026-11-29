@@ -38,7 +38,7 @@ End with one line: VERDICT: Ready | Fix first
 
 ## Run
 
-`<root>` is `git rev-parse --show-toplevel` (`pwd` outside a git repo) and `<stamp>` is `date +%Y%m%d-%H%M%S`; `<model>` is the newest Astra, Codex's most capable tier, from `jq -r '[.models[] | select(.slug | test("^gpt-[0-9.]+-astra$"))] | sort_by(.priority)[0].slug // empty' ~/.codex/models_cache.json` (empty output: stop and tell the user rather than guess a slug). Run all three first and write them literally below. Write the assembled prompt to `<root>/tmp/cross-review/<stamp>-prompt.md`, then:
+`<root>` is `git rev-parse --show-toplevel` (`pwd` outside a git repo) and `<stamp>` is `date +%Y%m%d-%H%M%S`; `<model>` is the newest Astra, Codex's most capable tier, from `jq -r '[.models[] | select(.slug | test("^gpt-[0-9.]+-astra$"))] | sort_by(.priority)[0].slug // empty' ~/.codex/models_cache.json` (empty output: stop and tell the user rather than guess a slug). Stale Codex credentials shrink the catalog to older models without error, so first check that every model pinned in Codex's config is still listed: `for p in $(rg -oN --no-filename 'gpt-[0-9.]+-[a-z]+' ~/.codex/config.toml ~/.codex/agents -g '*.toml' | sort -u); do jq -e --arg s "$p" 'any(.models[]; .slug == $s)' ~/.codex/models_cache.json >/dev/null || echo "missing $p"; done`. Any `missing` line: stop and ask the user to log in again with `! codex logout && codex login`. Run all three first and write them literally below. Write the assembled prompt to `<root>/tmp/cross-review/<stamp>-prompt.md`, then:
 
 ```bash
 codex exec --json -C <root> -m <model> -c model_reasoning_effort=xhigh -s read-only -o <root>/tmp/cross-review/<stamp>-codex.md - < <root>/tmp/cross-review/<stamp>-prompt.md > <root>/tmp/cross-review/<stamp>-codex.jsonl
