@@ -197,9 +197,9 @@ if [ -f "$DOTFILES_DIR/scripts/sync-allowlist.ts" ]; then
     fi
 fi
 
-# Shared agent instructions -> ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md
-mkdir -p "$HOME/.claude" "$HOME/.codex"
-for pair in ".claude/CLAUDE.md" ".codex/AGENTS.md"; do
+# Shared agent instructions -> ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md, ~/.gemini/GEMINI.md (Antigravity reads only this one globally)
+mkdir -p "$HOME/.claude" "$HOME/.codex" "$HOME/.gemini"
+for pair in ".claude/CLAUDE.md" ".codex/AGENTS.md" ".gemini/GEMINI.md"; do
     target="$HOME/$pair"
     source="$DOTFILES_DIR/dotagents/AGENTS.md"
     if [ -L "$target" ]; then
