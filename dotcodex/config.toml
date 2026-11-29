@@ -15,9 +15,10 @@ personality = "pragmatic"
 
 web_search = "live"
 
-# Subagent roles (cheaper model for spawned agents). Roles must be declared
-# here: codex only scans ~/.codex/agents/*.toml via config layers, which
-# aren't active locally. A spawned role runs on its file's model and effort.
+# Subagent roles. Roles must be declared here: codex only scans
+# ~/.codex/agents/*.toml via config layers, which aren't active locally.
+# Codex 0.172 ignores the role files' model and effort: a spawned agent keeps
+# the parent's unless the spawn_agent call passes model and reasoning_effort.
 [agents.worker]
 config_file = "agents/worker.toml"
 

@@ -1,6 +1,6 @@
 ---
 name: impl-review
-description: Shell out to OpenAI Codex (the newest Astra model at xhigh, via `codex exec`) for an adversarial second-opinion review of the implementation details the current session produced. It hunts correctness bugs and edge cases, audits test coverage, and checks newly used APIs against official docs. Purpose, design and architecture belong to /arch-review, not here. Use when the user says "/impl-review", "impl review", "codex review", "Astra でチェック", "コーデックスでチェック", "別の LLM で review", or before committing code where errors are costly (security-sensitive code, API contracts, anything irreversible). Solidity changes, or a contract named for review before deploy ("/solidity-review", "コントラクトをレビュー", "Solidity の監査"), also get a pashov-style security pass. Drafts, analyses and other non-code work belong to /cross-review.
+description: Shell out to OpenAI Codex (the newest Astra model at high, xhigh for high-stakes code, with Sol subagents, via `codex exec`) for an adversarial second-opinion review of the implementation details the current session produced. It hunts correctness bugs and edge cases, audits test coverage, and checks newly used APIs against official docs. Purpose, design and architecture belong to /arch-review, not here. Use when the user says "/impl-review", "impl review", "codex review", "Astra でチェック", "コーデックスでチェック", "別の LLM で review", or before committing code where errors are costly (security-sensitive code, API contracts, anything irreversible). Solidity changes, or a contract named for review before deploy ("/solidity-review", "コントラクトをレビュー", "Solidity の監査"), also get a pashov-style security pass. Drafts, analyses and other non-code work belong to /cross-review.
 ---
 
 # Impl Review
@@ -166,6 +166,9 @@ Skip if nothing specific.}
 
 ## Constraints
 - Output ≤ 600 words total. Brevity over completeness.
+- Subagents: pass `model: "<sol>"` and `reasoning_effort: "xhigh"` on every
+  spawn_agent call. Let them gather evidence (read code, run commands, fetch
+  docs); keep the judgment and the verdict yourself.
 - Do not retry the same URL more than 2 times. If a source 403s twice, note
   the failure and move on.
 - Read narrowly; every byte of command output fills your context. Start
@@ -198,7 +201,7 @@ Be blunt. A false positive costs a minute; a false negative costs
 
 ```bash
 mkdir -p <root>/tmp/impl-review
-codex exec --json -C <root> -m <model> -c model_reasoning_effort=xhigh -o <root>/tmp/impl-review/<stamp>.md - > <root>/tmp/impl-review/<stamp>.jsonl <<'PROMPT'
+codex exec --json -C <root> -m <model> -c model_reasoning_effort=<effort> -o <root>/tmp/impl-review/<stamp>.md - > <root>/tmp/impl-review/<stamp>.jsonl <<'PROMPT'
 {the assembled prompt from Step 4}
 PROMPT
 ```
@@ -213,7 +216,11 @@ The daily model and effort in `~/.codex/config.toml` are not tuned for reviews, 
 jq -r '[.models[] | select(.slug | test("^gpt-[0-9.]+-astra$"))] | sort_by(.priority)[0].slug // empty' ~/.codex/models_cache.json
 ```
 
+`<sol>` is the newest Sol, resolved the same way with `sol` in place of `astra`, and written literally into the prompt's Constraints. Spawned subagents otherwise inherit the reviewer's Astra model and effort, and Codex ignores the model in role files (`agents/*.toml`), so the prompt has to name it; Sol costs about a third of Astra per token and subagents read most of a review's tokens.
+
 Empty output means the catalog is missing (Codex has not run on this machine) or the tier was renamed: stop and tell the user rather than guess a slug.
+
+`<effort>` is `high` by default. Use `xhigh` when the change is security-sensitive, an API contract, or irreversible (migrations, deploys, anything moving money), or when the user asks for it.
 
 Stale Codex credentials shrink the catalog to older models without any error, so the newest Astra above would silently be an old one. Before using it, check that every model pinned in Codex's own config is still in the catalog:
 
@@ -236,7 +243,7 @@ The `-` arg tells `codex exec` to read the prompt from stdin. The heredoc ends a
 The first round stays a cold read; the follow-up is a conversation with the same reviewer in its own thread. Start one when you disagree with any BLOCKER or CONCERN, when a BLOCKER's class fix needs checking (step 6 below; the reviewer answers `CLOSED` or `OPEN` with the path still open), or when the user asks you to put a point to the reviewer. Send only what is new since the last round, each part labeled with who said it: per disputed finding, its title and the paths, commands or doc links that bear on it, for the reviewer to read and run itself (never your argument, evidence summary or conclusion on why it is closed); the user's words verbatim when they weighed in; and paths to anything changed since. Ask the reviewer to answer each disputed finding with `HOLD` or `CONCEDE` and one line why.
 
 ```bash
-codex exec resume <thread_id> -m <model> -c model_reasoning_effort=xhigh -c sandbox_mode='"read-only"' -o <root>/tmp/impl-review/<stamp>-r2.md - > /dev/null <<'PROMPT'
+codex exec resume <thread_id> -m <model> -c model_reasoning_effort=<effort> -c sandbox_mode='"read-only"' -o <root>/tmp/impl-review/<stamp>-r2.md - > /dev/null <<'PROMPT'
 {the rebuttal}
 PROMPT
 ```
