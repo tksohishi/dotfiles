@@ -1,6 +1,6 @@
 ---
 name: cross-review
-description: Shell out to OpenAI Codex (the newest Astra model at xhigh, via `codex exec`) for an adversarial second-opinion review of non-code work the current session produced - drafts, forum comments, rationales, analyses, reports, recommendations. It checks every load-bearing claim against its primary source, the reasoning against the evidence, and the draft against what the reader needs. Code changes belong to /impl-review, plans and architecture to /arch-review. Use when the user says "/cross-review", "/codex-review", "cross review", "別の LLM で review", "コーデックスでチェック" on a draft, "/cross-review fable" (Fable at xhigh reviewing in parallel), "Fable でも", when a project skill calls for a cross-review gate, or before publishing anything a wrong fact or misread source would embarrass (public posts, votes, financial or governance claims, emails).
+description: Shell out to OpenAI Codex (the newest Astra model at high, xhigh for high-stakes work, with Sol subagents, via `codex exec`) for an adversarial second-opinion review of non-code work the current session produced - drafts, forum comments, rationales, analyses, reports, recommendations. It checks every load-bearing claim against its primary source, the reasoning against the evidence, and the draft against what the reader needs. Code changes belong to /impl-review, plans and architecture to /arch-review. Use when the user says "/cross-review", "/codex-review", "cross review", "別の LLM で review", "コーデックスでチェック" on a draft, "/cross-review fable" (Fable at xhigh reviewing in parallel), "Fable でも", when a project skill calls for a cross-review gate, or before publishing anything a wrong fact or misread source would embarrass (public posts, votes, financial or governance claims, emails).
 ---
 
 # Cross Review
@@ -27,6 +27,7 @@ Rules:
 - Read narrowly: rg -n for the claim, then the surrounding lines. Do not read whole data directories.
 - Do not edit any file.
 - Output at most 600 words.
+- If you have a spawn_agent tool, pass model: "<sol>" and reasoning_effort: "xhigh" on every call. Subagents gather evidence; keep the judgment and the verdict yourself.
 
 Format, findings grouped by severity:
 BLOCKER: wrong or contradicted claim, or a conclusion the evidence does not support
@@ -38,10 +39,10 @@ End with one line: VERDICT: Ready | Fix first
 
 ## Run
 
-`<root>` is `git rev-parse --show-toplevel` (`pwd` outside a git repo) and `<stamp>` is `date +%Y%m%d-%H%M%S`; `<model>` is the newest Astra, Codex's most capable tier, from `jq -r '[.models[] | select(.slug | test("^gpt-[0-9.]+-astra$"))] | sort_by(.priority)[0].slug // empty' ~/.codex/models_cache.json` (empty output: stop and tell the user rather than guess a slug). Stale Codex credentials shrink the catalog to older models without error, so first check that every model pinned in Codex's config is still listed: `for p in $(rg -oN --no-filename 'gpt-[0-9.]+-[a-z]+' ~/.codex/config.toml ~/.codex/agents -g '*.toml' | sort -u); do jq -e --arg s "$p" 'any(.models[]; .slug == $s)' ~/.codex/models_cache.json >/dev/null || echo "missing $p"; done`. Any `missing` line: stop and ask the user to log in again with `! codex logout && codex login`. Run all three first and write them literally below. Write the assembled prompt to `<root>/tmp/cross-review/<stamp>-prompt.md`, then:
+`<root>` is `git rev-parse --show-toplevel` (`pwd` outside a git repo) and `<stamp>` is `date +%Y%m%d-%H%M%S`; `<model>` is the newest Astra, Codex's most capable tier, from `jq -r '[.models[] | select(.slug | test("^gpt-[0-9.]+-astra$"))] | sort_by(.priority)[0].slug // empty' ~/.codex/models_cache.json` (empty output: stop and tell the user rather than guess a slug). Stale Codex credentials shrink the catalog to older models without error, so first check that every model pinned in Codex's config is still listed: `for p in $(rg -oN --no-filename 'gpt-[0-9.]+-[a-z]+' ~/.codex/config.toml ~/.codex/agents -g '*.toml' | sort -u); do jq -e --arg s "$p" 'any(.models[]; .slug == $s)' ~/.codex/models_cache.json >/dev/null || echo "missing $p"; done`. Any `missing` line: stop and ask the user to log in again with `! codex logout && codex login`. `<sol>` is the newest Sol, resolved the same way with `sol` in place of `astra`, written literally into the prompt's Rules: spawned subagents otherwise inherit the reviewer's Astra model and effort (Codex ignores role-file models), and Sol costs about a third as much. `<effort>` is `high` by default, `xhigh` for anything going public, financial or governance claims, legal text, or when the user asks. Run all of these first and write them literally below. Write the assembled prompt to `<root>/tmp/cross-review/<stamp>-prompt.md`, then:
 
 ```bash
-codex exec --json -C <root> -m <model> -c model_reasoning_effort=xhigh -s read-only -o <root>/tmp/cross-review/<stamp>-codex.md - < <root>/tmp/cross-review/<stamp>-prompt.md > <root>/tmp/cross-review/<stamp>-codex.jsonl
+codex exec --json -C <root> -m <model> -c model_reasoning_effort=<effort> -s read-only -o <root>/tmp/cross-review/<stamp>-codex.md - < <root>/tmp/cross-review/<stamp>-prompt.md > <root>/tmp/cross-review/<stamp>-codex.jsonl
 ```
 
 `--json` writes the run's events to the `.jsonl` file; its first line, `thread.started`, carries the `thread_id` that rebuttal rounds resume.
@@ -67,7 +68,7 @@ The prompt must come over stdin: `--disallowedTools` takes a variadic list and s
 The first round stays a cold read; the follow-up is a conversation with the same reviewer in its own thread. Start one when you disagree with any BLOCKER or CONCERN, or when the user asks you to put a point to the reviewer. Send each reviewer only its own disputed findings and only what is new since the last round, each part labeled with who said it: per disputed finding, its title and the source location or URL that bears on it, for the reviewer to read itself (never your argument or conclusion); the user's words verbatim when they weighed in, and paths to the revised draft. Ask for `HOLD` or `CONCEDE` per disputed finding with one line why.
 
 ```bash
-codex exec resume <thread_id> -m <model> -c model_reasoning_effort=xhigh -c sandbox_mode='"read-only"' -o <root>/tmp/cross-review/<stamp>-codex-r2.md - < <root>/tmp/cross-review/<stamp>-rebuttal-codex.md > /dev/null
+codex exec resume <thread_id> -m <model> -c model_reasoning_effort=<effort> -c sandbox_mode='"read-only"' -o <root>/tmp/cross-review/<stamp>-codex-r2.md - < <root>/tmp/cross-review/<stamp>-rebuttal-codex.md > /dev/null
 claude -p --resume <uuid> --add-dir <root> --model fable --effort xhigh --permission-mode dontAsk --disallowedTools "Edit Write NotebookEdit" < <root>/tmp/cross-review/<stamp>-rebuttal-fable.md > <root>/tmp/cross-review/<stamp>-fable-r2.md
 ```
 
