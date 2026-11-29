@@ -1,0 +1,81 @@
+{
+  "dotfiles-guards": {
+    "PreToolUse": [
+      {
+        "matcher": "^run_command$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/lib/antigravity-adapter.sh ~/.claude/hooks/bash-antipatterns.sh",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/lib/antigravity-adapter.sh ~/.claude/hooks/outbound-private.sh",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/lib/antigravity-adapter.sh ~/.claude/hooks/env-example-secrets.sh",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/lib/antigravity-adapter.sh ~/.claude/hooks/no-bot-detection-bypass.sh",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/lib/antigravity-adapter.sh ~/.claude/hooks/gog-mutations.sh",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/lib/antigravity-adapter.sh ~/.claude/hooks/git-remote-ssh.sh",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/lib/antigravity-adapter.sh ~/.claude/hooks/git-explicit-paths.sh",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/lib/antigravity-adapter.sh ~/.claude/hooks/session-trailer.sh",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "^(write_file|edit_file)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/lib/antigravity-adapter.sh ~/.claude/hooks/outbound-private.sh",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/lib/antigravity-adapter.sh ~/.claude/hooks/env-example-secrets.sh",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/lib/antigravity-adapter.sh ~/.claude/hooks/no-bot-detection-bypass.sh",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "^search_web$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/lib/antigravity-adapter.sh ~/.claude/hooks/outbound-private.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
