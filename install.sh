@@ -317,6 +317,14 @@ codex_dst="$HOME/.codex/config.toml"
 codex_tmp="$(mktemp)"
 cp "$codex_src" "$codex_tmp"
 if [ -f "$codex_dst" ]; then
+    APP_KEYS="$(awk '/^\[/ { exit } /^(model|model_reasoning_effort|service_tier)[[:space:]]*=/' "$codex_dst")"
+    if [ -n "$APP_KEYS" ]; then
+        APP_KEYS="$APP_KEYS" awk '
+            !done && /^\[/ { print ENVIRON["APP_KEYS"]; print ""; done = 1 }
+            { print }
+            END { if (!done) print ENVIRON["APP_KEYS"] }
+        ' "$codex_src" > "$codex_tmp"
+    fi
     projects="$(awk '
         BEGIN { p = 0 }
         /^\[projects\./ { p = 1; print; next }
