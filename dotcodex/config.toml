@@ -1,5 +1,5 @@
 # TODO: Codex does not support config.local.toml or symlinks for config.toml.
-# Tracked base config is merged with local [projects] entries by install.sh.
+# install.sh overlays this file onto ~/.codex/config.toml (scripts/merge-codex-config.ts).
 # https://github.com/openai/codex/issues/11061
 
 sandbox_mode = "workspace-write"
@@ -9,8 +9,7 @@ approval_policy = "on-request"
 # auto mode classifier. Policy text lives in [auto_review] at the bottom.
 approvals_reviewer = "auto_review"
 
-# model, model_reasoning_effort and service_tier are picked in the Codex app;
-# install.sh keeps whatever the live config has for them.
+# model, model_reasoning_effort and service_tier are left to the Codex app.
 plan_mode_reasoning_effort = "xhigh"
 personality = "pragmatic"
 

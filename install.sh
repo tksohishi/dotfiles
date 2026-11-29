@@ -315,33 +315,16 @@ fi
 codex_src="$DOTFILES_DIR/dotcodex/config.toml"
 codex_dst="$HOME/.codex/config.toml"
 codex_tmp="$(mktemp)"
-cp "$codex_src" "$codex_tmp"
-if [ -f "$codex_dst" ]; then
-    APP_KEYS="$(awk '/^\[/ { exit } /^(model|model_reasoning_effort|service_tier)[[:space:]]*=/' "$codex_dst")"
-    if [ -n "$APP_KEYS" ]; then
-        APP_KEYS="$APP_KEYS" awk '
-            !done && /^\[/ { print ENVIRON["APP_KEYS"]; print ""; done = 1 }
-            { print }
-            END { if (!done) print ENVIRON["APP_KEYS"] }
-        ' "$codex_src" > "$codex_tmp"
-    fi
-    projects="$(awk '
-        BEGIN { p = 0 }
-        /^\[projects\./ { p = 1; print; next }
-        /^\[/ { p = 0 }
-        { if (p) print }
-    ' "$codex_dst")"
-    if [ -n "$projects" ]; then
-        printf '\n%s\n' "$projects" >> "$codex_tmp"
-    fi
-fi
-if [ -f "$codex_dst" ] && diff -q "$codex_tmp" "$codex_dst" >/dev/null 2>&1; then
+if [ ! -f "$codex_dst" ]; then
+    cp "$codex_src" "$codex_dst"
+    echo "Copied dotcodex/config.toml -> ~/.codex/config.toml"
+elif ! bun "$DOTFILES_DIR/scripts/merge-codex-config.ts" "$codex_src" "$codex_dst" > "$codex_tmp"; then
+    echo "Codex config merge failed; left ~/.codex/config.toml untouched"
+elif diff -q "$codex_tmp" "$codex_dst" >/dev/null 2>&1; then
     echo "Skipped dotcodex/config.toml (unchanged)"
 else
-    if [ -f "$codex_dst" ] && [ ! -L "$codex_dst" ]; then
-        cp "$codex_dst" "${codex_dst}.bak"
-        echo "Backing up $codex_dst to ${codex_dst}.bak"
-    fi
+    cp "$codex_dst" "${codex_dst}.bak"
+    echo "Backing up $codex_dst to ${codex_dst}.bak"
     cp "$codex_tmp" "$codex_dst"
     echo "Merged dotcodex/config.toml -> ~/.codex/config.toml"
 fi
