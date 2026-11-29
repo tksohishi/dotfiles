@@ -213,7 +213,17 @@ PROMPT
 jq -r '[.models[] | select(.slug | test("^gpt-[0-9.]+-astra$"))] | sort_by(.priority)[0].slug // empty' ~/.codex/models_cache.json
 ```
 
-Empty output means the catalog is missing (Codex has not run on this machine) or the tier was renamed: stop and tell the user rather than guess a slug. The `-` arg tells `codex exec` to read the prompt from stdin. The heredoc ends at the delimiter, so EOF arrives and the call doesn't hang.
+Empty output means the catalog is missing (Codex has not run on this machine) or the tier was renamed: stop and tell the user rather than guess a slug.
+
+Stale Codex credentials shrink the catalog to older models without any error, so the newest Astra above would silently be an old one. Before using it, check that every model pinned in Codex's own config is still in the catalog:
+
+```bash
+for p in $(rg -oN --no-filename 'gpt-[0-9.]+-[a-z]+' ~/.codex/config.toml ~/.codex/agents -g '*.toml' | sort -u); do jq -e --arg s "$p" 'any(.models[]; .slug == $s)' ~/.codex/models_cache.json >/dev/null || echo "missing $p"; done
+```
+
+Any `missing` line: stop and ask the user to log in again with `! codex logout && codex login`, then resolve the model again.
+
+The `-` arg tells `codex exec` to read the prompt from stdin. The heredoc ends at the delimiter, so EOF arrives and the call doesn't hang.
 
 **Don't combine `codex exec review --uncommitted` with a custom prompt.** Those flags are mutually exclusive (`error: the argument '--uncommitted' cannot be used with '[PROMPT]'`). Use plain `codex exec` with a custom prompt — the project-specific adversarial framing is the value-add. The built-in `review` mode is fine for generic code review but skips everything Steps 1-3 composed.
 
