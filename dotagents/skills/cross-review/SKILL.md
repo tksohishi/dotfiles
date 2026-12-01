@@ -51,7 +51,7 @@ codex exec --json -C <root> -m <model> -c model_reasoning_effort=<effort> -s rea
 
 ### Extra reviewers, only when asked
 
-Add a reviewer only when the user names it (`/cross-review fable`, "Fable でも") or a project skill's gate names it. Gemini through `agy` is not one: Antigravity's terms bar driving `agy -p` from another vendor's agent on a consumer plan, at the risk of the account. Each extra model catches different misses, at the cost of its own quota. Run every named reviewer in the background at the same time as Codex, all on the same prompt file.
+Add a reviewer only when the user names it (`/cross-review fable`, "Fable でも") or a project skill's gate names it. Antigravity is not one; a parallel search on a factual question goes to `/research-agy`. Each extra model catches different misses, at the cost of its own quota. Run every named reviewer in the background at the same time as Codex, all on the same prompt file.
 
 **Fable at xhigh.** Worth it on high-stakes analysis; from a Claude session it is a deeper reading by the same model family, not a different lineage.
 
