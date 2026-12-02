@@ -12,7 +12,7 @@ Its prompt is its own, never merged into the main review's: the main review hunt
 ## Prompt construction
 
 1. **Scope** as above.
-2. **Context files.** `AGENTS.md`, the contract's design doc, its tests, and the off-chain code that builds its calldata or calls it (an encoder, a deploy script, an admin script): a contract's bugs often sit between its packed layout and the code that packs it.
+2. **Context files.** `AGENTS.md`, every `REVIEW.md` from the root down to the contract's folder, the contract's design doc, its tests, and the off-chain code that builds its calldata or calls it (an encoder, a deploy script, an admin script): a contract's bugs often sit between its packed layout and the code that packs it.
 3. **The user's goal and the design decisions.** Quote the user's words on what the contract must do and what they chose (a float held, a role split, an approval kept). A decision is out of scope as a finding unless it causes a concrete loss; the reviewer may name it once as a CONCERN.
 4. **External contracts by address.** The routers, pools and hooks it calls, each with its address and where its source can be read (an explorer URL, a local copy), or that none is published. Name them only; what they do is the reviewer's to read.
 

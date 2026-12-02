@@ -32,6 +32,7 @@ Read whichever of these exist at the project root, in order, before drafting the
 - `AGENTS.md` / `CLAUDE.md` (often symlinked together so both tools share context)
 - `README.md` / `README`
 - `DESIGN.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md` if present
+- `REVIEW.md` at the root and in every folder on the path to a changed file: the project's review checks, which `/code-review` follows too. List each in the reviewer's read-first paths and make its checks a lens (Step 3)
 - Your global personal instructions are already loaded into your context — no need to re-read
 
 The reviewer will not see this conversation. It must rediscover the project from files. List the **exact paths** the reviewer should read in the prompt (Step 4) so it does not have to guess.
