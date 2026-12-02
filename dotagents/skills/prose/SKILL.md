@@ -19,7 +19,7 @@ The Writing Style and 日本語の注意点 sections of the global AGENTS.md als
 
 ### Text messages and DMs
 
-A text to one person stays short: one question, two or three plain sentences, no list, no lead-in like "A few questions:". If more needs asking, it waits for their reply or the next call.
+A text to one person stays short: one question, two or three plain sentences, no list, no lead-in like "A few questions:". If more needs asking, it waits for their reply or the next call. In an ongoing thread, reread the messages already sent and don't reuse their opener ("Thanks, that's helpful" twice in a row reads as canned).
 
 ### Preserve meaning on four axes
 
