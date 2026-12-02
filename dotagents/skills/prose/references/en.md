@@ -27,6 +27,7 @@ Look for clusters, not single hits. One "however" or one short punchy sentence i
 14. Em and en dashes. Cut them all (U+2014, U+2013), spaced or not, and ` -- ` used the same way. Replace with a period, comma, colon, or parentheses, or restructure. Scan the final text for both characters before returning it.
 15. Bold overuse. Mechanical bolding of terms. Unbold all but the one or two genuinely important claims.
 16. Inline-header lists. "- **Performance:** Performance has been enhanced through ..." where the label just repeats the sentence. Fold into prose or a plain list. Keep label/value lists (Owner: Ana, Due: Friday).
+   Lists in a text message or DM: "A few questions so I can prepare: 1. ... 2. ..." reads like a form. Ask the questions as plain sentences, with no lead-in.
 17. Title Case headings. Use sentence case.
 18. Emojis decorating headings or bullets. Remove.
 19. Curly quotes in plain text or Markdown. Use straight quotes. Ignore them in text from Word, Docs, or a CMS, which curl automatically.
