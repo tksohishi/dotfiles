@@ -9,8 +9,8 @@
 // AskUserQuestion: the question carries only the point to decide; the problem and the choice go in the reply before
 // it. PreToolUse denies a question whose own text is too long, and one whose lead-in (the assistant text written since
 // the last tool result or typed message) is in English on a Japanese turn. The lead-in is written to the transcript a
-// second or two before the tool call, but not always (some text before an answered question was never written): with
-// none found the question passes, so the check never denies on a missing read.
+// second or two before the tool call, but not always: with none found the question is denied once, and the retry reads
+// the lead-in the first message wrote.
 import { transcriptTail } from './lib/transcript-tail.ts'
 const input = await new Response(Bun.stdin.stream()).json().catch(() => ({}))
 const event = input.hook_event_name
@@ -47,7 +47,9 @@ for (const line of (await transcriptTail(input.transcript_path)).split('\n')) {
   let e: any
   try { e = JSON.parse(line) } catch { continue }
   const content = e.message?.content
-  if (e.type === 'user') leadIn = ''
+  // this hook's own denial of a question is no tool result of the turn's work: the lead-in before it still leads the retry
+  const denial = Array.isArray(content) && content.some((c: any) => c.type === 'tool_result' && JSON.stringify(c.content ?? '').includes('reply-language:'))
+  if (e.type === 'user' && !denial) leadIn = ''
   if (e.type === 'user' &&(typeof content === 'string' || (Array.isArray(content) && !content.some((c: any) => c.type === 'tool_result')))) {
     const text = typeof content === 'string' ? content : content.map((c: any) => c.text ?? '').join(' ')
     // a peer session's message, a background task notice, a slash command's echo and output, and the summary that
@@ -59,7 +61,12 @@ for (const line of (await transcriptTail(input.transcript_path)).split('\n')) {
   if (e.type === 'assistant' && Array.isArray(content)) for (const c of content) if (c.type === 'text' && c.text) { turnLast = c.text; leadIn += `${c.text}\n` }
 }
 if (asking) {
-  if (leadIn && !englishAsk(typed) && english(leadIn)) deny('reply-language: 質問の前の本文が英語。 問題、選択肢とその得失、決めることを日本語で書き直してから質問し直す。')
+  if (englishAsk(typed)) process.exit(0)
+  // the text of the message that carries the question is written to the transcript after the hook runs (12/02: an
+  // English lead-in written 4 s before the call was not there yet), so a question with no lead-in read is denied once;
+  // the retry, sent in a message of its own, reads the lead-in the first message wrote
+  if (!leadIn) deny('reply-language: 質問の前の本文がまだ読めない。 本文（日本語）はそのまま、質問だけを次のメッセージで出し直す。')
+  if (english(leadIn)) deny('reply-language: 質問の前の本文が英語。 問題、選択肢とその得失、決めることを日本語で書き直してから質問し直す。')
   process.exit(0)
 }
 
