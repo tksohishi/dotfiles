@@ -19,6 +19,7 @@ The researcher never sees this conversation. Write the prompt to `<root>/tmp/res
 ```
 Rules:
 - Search the web, then read each primary source itself with `http <url>` (GitHub, official docs, the publisher's own page), not a summary of it.
+- Read at most about 15 pages, then answer with what you have; name what you did not get to.
 - For each claim give the URL you read and the exact passage or number.
 - Mark claims you could only find in secondary sources as SECONDARY.
 - Do not create or edit any file.
@@ -40,6 +41,12 @@ Run it with `run_in_background: true` and do this session's own research on the 
 
 ## Report back
 
-1. Read `.response` from the JSON. `status` other than `SUCCESS`, an empty response, or a `.err` line about an auto-denied permission means the run failed: report the error, don't retry with broader permissions.
+1. Read `.response` from the JSON. A `print_timeout` (`DEADLINE_EXCEEDED` in `.err`) comes back with an empty response even though the research is done or nearly so; the conversation is saved, so ask it to finish instead of rerunning:
+
+   ```bash
+   agy -r <conversation_id> -p "Time is up. Stop searching and write your answer now from what you have already found, following the original Rules." --settings '{"permissions":{"allow":["command(http *)"]}}' --output-format json --print-timeout 300s > <root>/tmp/research-agy/<stamp>-agy-final.json
+   ```
+
+   `<conversation_id>` is `.conversation_id` in the first JSON. Any other failure (another `status`, an empty response, an auto-denied permission in `.err`): report the error, don't retry with broader permissions.
 2. Lay the two answers side by side: where they agree, where they differ, and which sources only one side found. Open the source behind every disagreement before saying which side is right; a claim neither side read in a primary source stays unverified.
 3. Name the model from the `MODEL:` line.
