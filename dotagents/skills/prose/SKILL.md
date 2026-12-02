@@ -1,6 +1,6 @@
 ---
 name: prose
-description: Rules for writing and editing text the user sends to other people, in English or Japanese, so it reads as plain human writing without AI tells and without changing what it says. Use before drafting or revising emails, Slack posts, social posts, PR descriptions or announcements, and when asked to review text for AI tells, humanize it, 推敲して, AIっぽさを消して or 自然な日本語に直して. Not for docs, reports, READMEs, Google Docs, code, code comments, commit messages, or chat replies.
+description: Rules for writing and editing text the user sends to other people, in English or Japanese, so it reads as plain human writing without AI tells and without changing what it says. Use before drafting or revising emails, text messages (SMS, iMessage, WhatsApp), LinkedIn messages and DMs, Slack posts, social posts, PR descriptions or announcements, and when asked to review text for AI tells, humanize it, 推敲して, AIっぽさを消して or 自然な日本語に直して. Not for docs, reports, READMEs, Google Docs, code, code comments, commit messages, or chat replies.
 ---
 
 # prose
@@ -16,6 +16,10 @@ Two jobs share one set of rules: drafting new text, and editing text someone els
 Read only what applies. The patterns are signs to check, not a ban list: a pattern only justifies an edit when it actually hurts the sentence in front of you.
 
 The Writing Style and 日本語の注意点 sections of the global AGENTS.md also apply, and win on conflict. The patterns target what the user sends (emails, Slack, posts, PRs); there are no rules for fiction or promotional copy.
+
+### Text messages and DMs
+
+A text to one person stays short: one question, two or three plain sentences, no list, no lead-in like "A few questions:". If more needs asking, it waits for their reply or the next call.
 
 ### Preserve meaning on four axes
 
