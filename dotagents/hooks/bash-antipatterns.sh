@@ -206,7 +206,13 @@ done
 # matched so a spawnSync argument array does not slip past. Writes and
 # listings (add-generic-password, op item create, secrets versions add) are
 # not matched: they carry the value in, not out.
-SECRET_STORE_READ_RE='find-(generic|internet)-password|(^|[[:space:];&|(])op[[:space:]]+(read|item[[:space:]]+get)([[:space:]]|$)|gcloud[[:space:]]+([^|;&]*[[:space:]])?secrets[[:space:]]+versions[[:space:]]+access|get-secret-value|(^|[[:space:];&|(])vault[[:space:]]+(kv[[:space:]]+get|read)([[:space:]]|$)'
+# `op` and `vault` are plain words in prose ("the vault read lands"), so they
+# match only where a command starts: the string's or a line's start, after a
+# separator, an open paren or backtick, or an opening quote (`bash -c "vault
+# read ..."`), never mid-sentence in a heredoc body or a commit message.
+NL=$'\n'
+CMD_START="(^|[;&|(\`\"'${NL}])[[:space:]]*"
+SECRET_STORE_READ_RE="find-(generic|internet)-password|${CMD_START}op[[:space:]]+(read|item[[:space:]]+get)([[:space:]]|\$)|gcloud[[:space:]]+([^|;&]*[[:space:]])?secrets[[:space:]]+versions[[:space:]]+access|get-secret-value|${CMD_START}vault[[:space:]]+(kv[[:space:]]+get|read)([[:space:]]|\$)"
 if [[ "$CMD" =~ $SECRET_STORE_READ_RE ]]; then
   REASON="This command reads a secret out of a secret store (keychain / 1Password / cloud secret manager / Vault). Confirm it is what the user asked for; a value read here must not be printed, logged, or sent anywhere."
   # Codex PreToolUse accepts only allow/deny; `model` is a Codex-only input field.

@@ -472,6 +472,24 @@ bash_input() {
   [ -z "$output" ]
 }
 
+@test "allows vault read and op read as prose in a heredoc body or a message" {
+  run "$HOOK" <<< "$(bash_input "$(printf 'cat > f <<EOF\nwhile the vault read is in flight\nEOF')")"
+  [ -z "$output" ]
+  run "$HOOK" <<< "$(bash_input 'git commit -m "an Anvil log asks a vault read; the op read path stays"')"
+  [ -z "$output" ]
+}
+
+@test "asks on vault read and op read at a command start inside a wrapper or script" {
+  run "$HOOK" <<< "$(bash_input 'bash -c "vault read secret/foo"')"
+  [[ "$output" == *'"permissionDecision":"ask"'* ]]
+  run "$HOOK" <<< "$(bash_input "$(printf 'bash <<EOF\nset -e\n  vault read secret/foo\nEOF')")"
+  [[ "$output" == *'"permissionDecision":"ask"'* ]]
+  run "$HOOK" <<< "$(bash_input 'T=`op read op://v/i/f`')"
+  [[ "$output" == *'"permissionDecision":"ask"'* ]]
+  run "$HOOK" <<< "$(bash_input 'true && vault kv get secret/foo')"
+  [[ "$output" == *'"permissionDecision":"ask"'* ]]
+}
+
 @test "downgrades secret-store ask to deny for Codex" {
   run "$HOOK" <<< "$(jq -n '{model: "gpt-5", tool_input: {command: "op read op://v/i/f"}}')"
   [[ "$output" == *'"permissionDecision":"deny"'* ]]
