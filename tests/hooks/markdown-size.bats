@@ -18,8 +18,15 @@ run_on() {
   printf '# T\n\n%s\n' "$LONG" > "$REPO/docs/a.md"
   run_on "$REPO/docs/a.md"
   [[ "$output" == *additionalContext* ]]
-  [[ "$output" == *"over 1000 characters"* ]]
+  [[ "$output" == *"over 1000 bytes"* ]]
   [[ "$output" == *"line 3"* ]]
+  [[ "$output" == *"split it now, in this turn"* ]]
+}
+
+@test "counts bytes, so a 400-character Japanese line warns" {
+  printf '%s\n' "$(printf 'あ%.0s' $(seq 1 400))" > "$REPO/docs/a.md"
+  run_on "$REPO/docs/a.md"
+  [[ "$output" == *"over 1000 bytes"* ]]
 }
 
 @test "ignores long lines in code fences and tables" {
