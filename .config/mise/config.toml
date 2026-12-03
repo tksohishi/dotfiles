@@ -9,3 +9,4 @@ bun = "latest"
 "npm:@alchemy/cli" = "latest"
 "pipx:markitdown" = { version = "latest", extras = "all", uvx_args = "--python 3.13" }
 "github:moznion/cccc" = "latest"
+"github:Jon-Becker/heimdall-rs" = { version = "latest", bin = "heimdall" }
