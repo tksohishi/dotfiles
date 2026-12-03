@@ -67,6 +67,7 @@ ask() { run bun "$HOOK" <<< "$(jq -nc --arg t "$T" --arg q "$1" '{hook_event_nam
 @test "denies a question whose text is too long, and passes a short one" {
   ask "acme-api から依頼です。 AskUserQuestion の直前に書かれた英語の文章が、チェックされずにあなたに見えてしまうとのことです。 進めますか?"
   jq -e '.hookSpecificOutput.permissionDecisionReason | test("質問文が長い")' <<< "$output"
+  jq -nc '{type:"assistant",message:{role:"assistant",content:[{type:"text",text:"質問の前に本文を日本語で書きました。"}]}}' >> "$T"
   ask "質問の前にも言語判定を走らせる?"
   [ -z "$output" ]
 }
