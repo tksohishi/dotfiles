@@ -33,6 +33,7 @@ brew "pandoc"
 brew "poppler"
 brew "rclone"
 brew "ripgrep"
+brew "rsync" # openrsync rewrites whole files under --append
 brew "rustup"
 brew "scribe"
 brew "seats"
