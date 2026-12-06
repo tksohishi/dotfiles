@@ -59,10 +59,10 @@ Try ordinary HTTPie against `www.reddit.com` RSS first. A visible browser is not
 
 Title/search pages return an AWS WAF challenge (HTTP 202, `x-amzn-waf-action: challenge`, empty body); a browser User-Agent doesn't help. Use the JSON APIs below instead of fetching the page.
 
-- Star rating (no WAF, anonymous): the public GraphQL caching endpoint returns `aggregateRating` (e.g. 9.3) and `voteCount` for any title ID, movie or TV.
+- Star rating (no WAF, anonymous): the public GraphQL caching endpoint returns `aggregateRating` (e.g. 9.3) and `voteCount` for any title ID, movie or TV. `Referer` and `x-imdb-client-name: imdb-web-next` are both required: without either, CloudFront returns a bare HTML 403 ("Error from cloudfront") that looks like an IP block but isn't (client-name check added late 2026, verified 2026-12-05).
 
   ```bash
-  http POST 'https://caching.graphql.imdb.com/' Content-Type:application/json --ignore-stdin \
+  http POST 'https://caching.graphql.imdb.com/' Content-Type:application/json Referer:https://www.imdb.com/ x-imdb-client-name:imdb-web-next --ignore-stdin \
     --raw='{"query":"query{title(id:\"tt0111161\"){titleText{text} ratingsSummary{aggregateRating voteCount}}}"}'
   # → .data.title.ratingsSummary.aggregateRating
   ```
