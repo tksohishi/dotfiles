@@ -56,10 +56,32 @@ said() { jq -nc --arg s "$1" '{type:"assistant",message:{role:"assistant",conten
   jq -e '.decision == "block"' <<< "$output"
 }
 
-@test "does not block twice in a row" {
+fed() { jq -nc --arg s "Stop hook feedback:\n$1" '{type:"user",isMeta:true,message:{role:"user",content:$s}}' >> "$T"; }
+active() { run bun "$HOOK" <<< "$(jq -nc --arg t "$T" --arg m "$1" '{hook_event_name:"Stop",transcript_path:$t,last_assistant_message:$m,stop_hook_active:true}')"; }
+
+@test "blocks an English rewrite once more, then lets it through" {
   user "これ直して"
-  run bun "$HOOK" <<< "$(jq -nc --arg t "$T" '{hook_event_name:"Stop",transcript_path:$t,last_assistant_message:"I fixed the bug in the parser and pushed it.",stop_hook_active:true}')"
+  said "I fixed the bug in the parser and pushed it to main."
+  fed "reply-language: この返答は英語。"
+  active "Sorry, I fixed the bug in the parser and pushed it to main."
+  jq -e '.decision == "block" and (.reason | test("書き直しもまた英語"))' <<< "$output"
+  said "Sorry, I fixed the bug in the parser and pushed it to main."
+  fed "reply-language: この返答は英語。"
+  active "Sorry again, I fixed the bug in the parser and pushed it to main."
   [ -z "$output" ]
+}
+
+@test "judges a reply after another Stop hook's block, and a new prompt resets the count" {
+  user "これ直して"
+  said "I fixed the bug in the parser and pushed it to main."
+  fed "reply-language: この返答は英語。"
+  said "I fixed the bug in the parser and pushed it to main."
+  fed "reply-language: この返答は英語。"
+  user "もう一度"
+  said "I fixed the bug in the parser and pushed it to main."
+  fed "other-hook: run the tests first."
+  active "I ran the tests and they pass, and the fix is pushed to main."
+  jq -e '.decision == "block"' <<< "$output"
 }
 
 ask() { run bun "$HOOK" <<< "$(jq -nc --arg t "$T" --arg q "$1" '{hook_event_name:"PreToolUse",tool_name:"AskUserQuestion",tool_use_id:"toolu_q",transcript_path:$t,tool_input:{questions:[{question:$q}]}}')"; }

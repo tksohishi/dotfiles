@@ -6,6 +6,8 @@
 // the same draft repeated without its quote marks in the next turn, for a user who asked for it ready to paste, a
 // plain-text draft led by a Japanese line naming where it goes, and, in the turn after a draft, a revision following
 // any Japanese line.
+// A rewrite after this hook's block (stop_hook_active) is judged too: on 12/06 an English rewrite passed unchecked. The
+// blocks this hook made since the turn began are counted from the transcript, and past BLOCKS_MAX the reply goes through.
 // AskUserQuestion: the question carries only the point to decide; the problem and the choice go in the reply before
 // it. PreToolUse denies a question whose own text is too long, and one whose lead-in (the assistant text written since
 // the last tool result or typed message) is in English on a Japanese turn. The lead-in is written to the transcript a
@@ -23,7 +25,7 @@ if (asking) {
   const long = (input.tool_input?.questions ?? []).map((q: any) => String(q.question ?? '')).filter((q: string) => q.length > 60)
   if (long.length) deny(`reply-language: 質問文が長い（${long.map((q: string) => q.length).join('、')}字、上限60字）。 経緯や理由は質問の前の本文に移し、質問には決めることだけを書いて質問し直す。`)
 }
-if (!input.transcript_path || (event !== 'Stop' && !asking) || input.stop_hook_active) process.exit(0)
+if (!input.transcript_path || (event !== 'Stop' && !asking)) process.exit(0)
 
 const strip = (t: string) => t.replace(/^>.*$/gm, '').replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '').replace(/https?:\S+|file:\S+/g, '').replace(/0x[0-9a-fA-F]+/g, '')
 const count = (t: string) => {
@@ -40,7 +42,7 @@ const englishAsk = (typed: string) => (!count(typed).ja && (typed.match(/[A-Za-z
   || /英語で|英語だけ|英語のみ|英語の?[1一]文|英文|英訳|英語に(して|訳)|in English|English only|into English/i.test(typed)
 
 // each earlier turn's final reply, for the streak: the last assistant text before the next typed message
-let typed = '', turnLast = '', leadIn = ''
+let typed = '', turnLast = '', leadIn = '', blocks = 0
 const finals: string[] = []
 for (const line of (await transcriptTail(input.transcript_path)).split('\n')) {
   if (!line) continue
@@ -52,6 +54,8 @@ for (const line of (await transcriptTail(input.transcript_path)).split('\n')) {
   if (e.type === 'user' && !denial) leadIn = ''
   if (e.type === 'user' &&(typeof content === 'string' || (Array.isArray(content) && !content.some((c: any) => c.type === 'tool_result')))) {
     const text = typeof content === 'string' ? content : content.map((c: any) => c.text ?? '').join(' ')
+    // a Stop hook's block is written as a user message too, but the turn goes on
+    if (/^Stop hook feedback:/.test(text)) { if (text.includes('reply-language:')) blocks++ } else blocks = 0
     // a peer session's message, a background task notice, a slash command's echo and output, and the summary that
     // continues a compacted session all start a turn too, but their language is not the user's
     if (!e.isMeta && !/^\s*(<task-notification>|<cross-session-message|Another Claude session sent a message|<local-command-|<command-name>|<command-message>|This session is being continued from a previous conversation)/.test(text)) typed = text
@@ -87,8 +91,10 @@ const last = reply.split('\n').filter((l) => {
   if (hasJa(l)) { inDraft = revising || lead.test(l); return true }
   return !inDraft
 }).join('\n')
-if (!last || englishAsk(typed) || !english(last)) process.exit(0)
+const BLOCKS_MAX = 2
+if (!last || englishAsk(typed) || !english(last) || blocks >= BLOCKS_MAX) process.exit(0)
 let streak = 1
 for (let i = finals.length - 1; i >= 0 && english(finals[i]!); i--) streak++
-const reason = `reply-language: この返答は英語${streak > 1 ? `（${streak}返答連続）` : ''}。 ターンを終える前に、同じ内容を日本語で書き直す（結果、確かめていないこと、聞くこと）。 英語のままでよいのはコード、識別子、ログの引用だけ。`
+const again = blocks ? '日本語で書き直せと止めたのに、書き直しもまた英語。 ' : ''
+const reason = `reply-language: ${again}この返答は英語${streak > 1 ? `（${streak}返答連続）` : ''}。 ターンを終える前に、同じ内容を日本語で書き直す（結果、確かめていないこと、聞くこと）。 英語のままでよいのはコード、識別子、ログの引用だけ。`
 console.log(JSON.stringify({ decision: 'block', reason, systemMessage: 'reply-language: 英語の返答、日本語で書き直します' }))
