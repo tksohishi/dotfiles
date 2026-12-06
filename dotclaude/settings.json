@@ -396,7 +396,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo \"{\\\"hookSpecificOutput\\\":{\\\"hookEventName\\\":\\\"UserPromptSubmit\\\",\\\"additionalContext\\\":\\\"Current local time: $(date '+%A %Y-%m-%d %H:%M:%S %Z')\\\"}}\"",
+            "command": "$HOME/.claude/hooks/turn-context.sh",
             "timeout": 5
           },
           {
