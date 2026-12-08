@@ -1,6 +1,6 @@
 ---
 name: impl-review
-description: Shell out to OpenAI Codex (the newest Astra model at high, xhigh for high-stakes code, with Sol subagents, via `codex exec`) for an adversarial second-opinion review of the implementation details the current session produced. It hunts correctness bugs and edge cases, audits test coverage, and checks newly used APIs against official docs. Purpose, design and architecture belong to /arch-review, not here. Use when the user says "/impl-review", "impl review", "codex review", "Astra でチェック", "コーデックスでチェック", "別の LLM で review", or before committing code where errors are costly (security-sensitive code, API contracts, anything irreversible). Solidity changes, or a contract named for review before deploy ("/solidity-review", "コントラクトをレビュー", "Solidity の監査"), also get a pashov-style security pass. Drafts, analyses and other non-code work belong to /cross-review.
+description: Shell out to OpenAI Codex (the newest Astra model at medium, high for high-stakes code, with Sol subagents, via `codex exec`) for an adversarial second-opinion review of the implementation details the current session produced. It hunts correctness bugs and edge cases, audits test coverage, and checks newly used APIs against official docs. Purpose, design and architecture belong to /arch-review, not here. Use when the user says "/impl-review", "impl review", "codex review", "Astra でチェック", "コーデックスでチェック", "別の LLM で review", or before committing code where errors are costly (security-sensitive code, API contracts, anything irreversible). Solidity changes, or a contract named for review before deploy ("/solidity-review", "コントラクトをレビュー", "Solidity の監査"), also get a pashov-style security pass. Drafts, analyses and other non-code work belong to /cross-review.
 ---
 
 # Impl Review
@@ -167,7 +167,7 @@ Skip if nothing specific.}
 
 ## Constraints
 - Output ≤ 600 words total. Brevity over completeness.
-- Subagents: pass `model: "<sol>"` and `reasoning_effort: "xhigh"` on every
+- Subagents: pass `model: "<sol>"` and `reasoning_effort: "high"` on every
   spawn_agent call. Let them gather evidence (read code, run commands, fetch
   docs); keep the judgment and the verdict yourself.
 - Do not retry the same URL more than 2 times. If a source 403s twice, note
@@ -221,7 +221,7 @@ jq -r '[.models[] | select(.slug | test("^gpt-[0-9.]+-astra$"))] | sort_by(.prio
 
 Empty output means the catalog is missing (Codex has not run on this machine) or the tier was renamed: stop and tell the user rather than guess a slug.
 
-`<effort>` is `high` by default. Use `xhigh` when the change is security-sensitive, an API contract, or irreversible (migrations, deploys, anything moving money), or when the user asks for it.
+`<effort>` is `medium` by default. Use `high` when the change is security-sensitive, an API contract, or irreversible (migrations, deploys, anything moving money), or when the user asks for it.
 
 Stale Codex credentials shrink the catalog to older models without any error, so the newest Astra above would silently be an old one. Before using it, check that every model pinned in Codex's own config is still in the catalog:
 
