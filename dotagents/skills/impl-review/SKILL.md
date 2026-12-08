@@ -1,6 +1,6 @@
 ---
 name: impl-review
-description: Shell out to OpenAI Codex (the newest Astra model at medium, high for high-stakes code, with Sol subagents, via `codex exec`) for an adversarial second-opinion review of the implementation details the current session produced. It hunts correctness bugs and edge cases, audits test coverage, and checks newly used APIs against official docs. Purpose, design and architecture belong to /arch-review, not here. Use when the user says "/impl-review", "impl review", "codex review", "Astra でチェック", "コーデックスでチェック", "別の LLM で review", or before committing code where errors are costly (security-sensitive code, API contracts, anything irreversible). Solidity changes, or a contract named for review before deploy ("/solidity-review", "コントラクトをレビュー", "Solidity の監査"), also get a pashov-style security pass. Drafts, analyses and other non-code work belong to /cross-review.
+description: Shell out to OpenAI Codex (the newest Astra model at medium, high for high-stakes code, with Sol subagents, via `codex exec`) for an adversarial second-opinion review of the implementation details the current session produced. It hunts correctness bugs and edge cases, audits test coverage, and checks newly used APIs against official docs. Purpose, design and architecture belong to /arch-review, not here. Use when the user says "/impl-review", "impl review", "codex review", "Astra でチェック", "コーデックスでチェック", "別の LLM で review", "/impl-review agy" or "Neon で" (Antigravity reviewer), or before committing code where errors are costly (security-sensitive code, API contracts, anything irreversible). Solidity changes, or a contract named for review before deploy ("/solidity-review", "コントラクトをレビュー", "Solidity の監査"), also get a pashov-style security pass. Drafts, analyses and other non-code work belong to /cross-review.
 ---
 
 # Impl Review
@@ -241,6 +241,20 @@ The `-` arg tells `codex exec` to read the prompt from stdin. The heredoc ends a
 **Heredoc hygiene.** Quote the delimiter (`<<'PROMPT'`) so nothing in the prompt body is shell-expanded, and make sure no line of the body is exactly `PROMPT`. If the prompt is unusually long or you want it inspectable/re-runnable after the fact, writing it to `<root>/tmp/impl-review/prompt.md` and redirecting (`< <root>/tmp/impl-review/prompt.md`) still works.
 
 **Run in the background.** Reviews take 1-5 minutes. Use `run_in_background: true` on the Bash tool call and continue with other work; you'll be notified on completion. Don't poll, don't sleep.
+
+## Antigravity reviewer (optional)
+
+Only when the user asks for it ("/impl-review agy", "Neon で", "Antigravity で"), typically while the Codex quota is short: the same review on Gemini 4 Neon at high effort, a model family apart from both Claude and Codex. Write the Step 4 prompt to `<root>/tmp/impl-review/<stamp>-prompt.md`, with the Subagents line replaced by "Do not spawn subagents." and a last line "MODEL: <your exact model name>", then run it in the background:
+
+```bash
+agy -p "$(cat <root>/tmp/impl-review/<stamp>-prompt.md)" --model gemini-4-neon --effort high --settings '{"permissions":{"allow":["command(rg *)","command(git diff*)","command(git log*)","command(git show*)"]}}' --output-format json --print-timeout 900s > <root>/tmp/impl-review/<stamp>-agy.json 2> <root>/tmp/impl-review/<stamp>-agy.err
+```
+
+- Run it from `<root>`, since `agy` has no `-C`. Headless mode denies any tool needing approval, so the review stays read-only; don't add `--dangerously-skip-permissions`.
+- Read `.response` from the JSON in place of the `-o` file. A `print_timeout` (`DEADLINE_EXCEEDED` in `.err`) returns an empty response with the conversation saved: ask it once to finish from what it has (`agy -r <conversation_id> -p "Time is up. Write your findings now, in the required format."`, same flags). Any other failure: report it, don't widen the permissions.
+- One call per review, no rebuttal rounds: Antigravity's terms allow the CLI as a tool but not as a model driven turn by turn inside another agent's loop. Disputed findings go to the user per step 8.
+- The Solidity pass stays on Codex, or Fable per `references/solidity.md`.
+- Log with `reviewer: "antigravity"` and the `MODEL:` line as `model`, so its findings can be compared with Codex's.
 
 ## Rebuttal rounds
 
