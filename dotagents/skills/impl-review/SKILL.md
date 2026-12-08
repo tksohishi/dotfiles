@@ -1,6 +1,6 @@
 ---
 name: impl-review
-description: Shell out to OpenAI Codex (the newest Astra model at medium, high for high-stakes code, via `codex exec`) for an adversarial second-opinion review of the implementation details the current session produced. It hunts correctness bugs and edge cases, audits test coverage, and checks newly used APIs against official docs. Purpose, design and architecture belong to /arch-review, not here. Use when the user says "/impl-review", "impl review", "codex review", "Astra でチェック", "コーデックスでチェック", "別の LLM で review", or before committing code where errors are costly (security-sensitive code, API contracts, anything irreversible). Solidity changes, or a contract named for review before deploy ("/solidity-review", "コントラクトをレビュー", "Solidity の監査"), also get a pashov-style security pass. Drafts, analyses and other non-code work belong to /cross-review.
+description: Shell out to OpenAI Codex (the newest Astra model at medium, high for high-stakes code, with Sol subagents, via `codex exec`) for an adversarial second-opinion review of the implementation details the current session produced. It hunts correctness bugs and edge cases, audits test coverage, and checks newly used APIs against official docs. Purpose, design and architecture belong to /arch-review, not here. Use when the user says "/impl-review", "impl review", "codex review", "Astra でチェック", "コーデックスでチェック", "別の LLM で review", or before committing code where errors are costly (security-sensitive code, API contracts, anything irreversible). Solidity changes, or a contract named for review before deploy ("/solidity-review", "コントラクトをレビュー", "Solidity の監査"), also get a pashov-style security pass. Drafts, analyses and other non-code work belong to /cross-review.
 ---
 
 # Impl Review
@@ -167,7 +167,10 @@ Skip if nothing specific.}
 
 ## Constraints
 - Output ≤ 600 words total. Brevity over completeness.
-- Do not spawn subagents; read the code yourself.
+- Subagents: at most 3, each passed `model: "<sol>"` and
+  `reasoning_effort: "medium"` on its spawn_agent call and told to stop at 30
+  tool calls. Let them read code, run commands and fetch docs in parallel;
+  keep the judgment and the verdict yourself.
 - Read the diff and the files listed above. Open another file only to follow
   a call, type or caller the change depends on. At most 30 tool calls.
 - Do not retry the same URL more than 2 times. If a source 403s twice, note
@@ -216,6 +219,8 @@ The daily model and effort in `~/.codex/config.toml` are not tuned for reviews, 
 ```bash
 jq -r '[.models[] | select(.slug | test("^gpt-[0-9.]+-astra$"))] | sort_by(.priority)[0].slug // empty' ~/.codex/models_cache.json
 ```
+
+`<sol>` is the newest Sol, resolved the same way with `sol` in place of `astra`, and written literally into the prompt's Constraints. Spawned subagents otherwise inherit the reviewer's Astra model and effort, and Codex ignores the model in role files (`agents/*.toml`), so the prompt has to name it. Their cost is mostly the context each one reloads and rereads on every tool call, so the count and the call cap matter more than the per-token price.
 
 Empty output means the catalog is missing (Codex has not run on this machine) or the tier was renamed: stop and tell the user rather than guess a slug.
 
