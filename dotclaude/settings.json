@@ -331,6 +331,11 @@
             "type": "command",
             "command": "$HOME/.claude/hooks/markdown-size.sh",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "bun $HOME/.claude/hooks/code-comments.ts",
+            "timeout": 10
           }
         ]
       },
