@@ -27,7 +27,7 @@ Rules:
 - Read narrowly: rg -n for the claim, then the surrounding lines. Do not read whole data directories.
 - Do not edit any file.
 - Output at most 600 words.
-- If you have a spawn_agent tool, pass model: "<sol>" and reasoning_effort: "xhigh" on every call. Subagents gather evidence; keep the judgment and the verdict yourself.
+- Subagents: at most 3, each spawned with model: "<sol>" and reasoning_effort: "medium" and told to stop at 30 tool calls. They gather evidence; keep the judgment and the verdict yourself.
 
 Format, findings grouped by severity:
 BLOCKER: wrong or contradicted claim, or a conclusion the evidence does not support
