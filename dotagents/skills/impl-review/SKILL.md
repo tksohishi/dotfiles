@@ -252,7 +252,7 @@ agy -p "$(cat <root>/tmp/impl-review/<stamp>-prompt.md)" --model gemini-4-neon -
 
 - Run it from `<root>`, since `agy` has no `-C`. Headless mode denies any tool needing approval, so the review stays read-only; don't add `--dangerously-skip-permissions`.
 - Read `.response` from the JSON in place of the `-o` file. A `print_timeout` (`DEADLINE_EXCEEDED` in `.err`) returns an empty response with the conversation saved: ask it once to finish from what it has (`agy -r <conversation_id> -p "Time is up. Write your findings now, in the required format."`, same flags). Any other failure: report it, don't widen the permissions.
-- One call per review, no rebuttal rounds: Antigravity's terms allow the CLI as a tool but not as a model driven turn by turn inside another agent's loop. Disputed findings go to the user per step 8.
+- Rebuttal rounds, when they run, resume the same conversation: `agy -r <conversation_id> -p "<rebuttal>"` with the same flags, `<conversation_id>` from `.conversation_id`. Antigravity's FAQ allows calling the unmodified CLI headless as a tool or subagent; what it forbids is using the harness as a raw model proxy (an inference backend for another agent's loop), and a rebuttal round is a whole review task, not a turn of this session's loop.
 - The Solidity pass stays on Codex, or Fable per `references/solidity.md`.
 - Log with `reviewer: "antigravity"` and the `MODEL:` line as `model`, so its findings can be compared with Codex's.
 
