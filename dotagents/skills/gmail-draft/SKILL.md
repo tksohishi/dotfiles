@@ -12,8 +12,6 @@ Draft a Gmail message through `gog` using HTML, avoiding the plain-text wrap-mid
 
 `gog gmail draft create --body` and `--body-file` (both plain text) hard-wrap at ~78 chars per RFC 2822, inserting CRLFs mid-sentence. Most clients don't reflow non-`format=flowed` plain text, so the recipient sees broken lines. Draft with `--body-html-file` instead.
 
-(Historical: a `draft.ts` wrapper in this skill predates gog's `--body-html-file` and is no longer needed. Don't use it — it silently forwards only the last `--attach`.)
-
 ## Workflow
 
 Load the `prose` skill before writing the body and apply it while drafting.
