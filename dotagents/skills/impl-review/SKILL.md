@@ -247,7 +247,7 @@ The `-` arg tells `codex exec` to read the prompt from stdin. The heredoc ends a
 Only when the user asks for it ("/impl-review agy", "Neon で", "Antigravity で"), typically while the Codex quota is short: the same review on Gemini 4 Neon at high effort, a model family apart from both Claude and Codex. Write the Step 4 prompt to `<root>/tmp/impl-review/<stamp>-prompt.md`, with the Subagents line replaced by "Do not spawn subagents." and a last line "MODEL: <your exact model name>", then run it in the background:
 
 ```bash
-agy -p "$(cat <root>/tmp/impl-review/<stamp>-prompt.md)" --model gemini-4-neon --effort high --settings '{"permissions":{"allow":["command(rg *)","command(git diff*)","command(git log*)","command(git show*)"]}}' --output-format json --print-timeout 900s > <root>/tmp/impl-review/<stamp>-agy.json 2> <root>/tmp/impl-review/<stamp>-agy.err
+agy -p "$(cat <root>/tmp/impl-review/<stamp>-prompt.md)" --model gemini-4-neon-high --settings '{"permissions":{"allow":["command(rg *)","command(git diff*)","command(git log*)","command(git show*)"]}}' --output-format json --print-timeout 900s > <root>/tmp/impl-review/<stamp>-agy.json 2> <root>/tmp/impl-review/<stamp>-agy.err
 ```
 
 - Run it from `<root>`, since `agy` has no `-C`. Headless mode denies any tool needing approval, so the review stays read-only; don't add `--dangerously-skip-permissions`.
