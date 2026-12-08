@@ -61,9 +61,7 @@ All brew operations stay in this ONE subagent, run sequentially — brew holds a
 
 Also include this rule in its prompt: never strip `com.apple.quarantine` from bundled binaries.
 
-An earlier version of this skill swept `/opt/homebrew/Caskroom` and `/Applications` for bundled `rg` and cleared the flag, because codex's bundled `rg` used to trip a Gatekeeper "rg Not Opened" popup when `codex exec` ran headlessly. That is obsolete: codex no longer bundles `rg`, it uses the Homebrew ripgrep formula, and Homebrew bottles are never quarantined.
-
-The only binaries the sweep still matched were helpers inside notarized GUI apps (ChatGPT, VS Code, Cursor), where a quarantine flag on an embedded helper never produces a prompt once the outer app is approved, and clearing it just removes a working security control. (A freshly quarantined app *bundle* is different — it does show a one-time "downloaded from the internet" dialog on next launch; that's why step 4 excludes self-updating GUI casks rather than dequarantining them.) If a real Gatekeeper popup ever resurfaces, scope the fix to the specific CLI binary that caused it; don't reinstate a blanket sweep.
+Homebrew bottles are never quarantined, and a notarized app's embedded helper never prompts once the app is approved, so clearing their flag only removes a security control. If a Gatekeeper popup appears for a CLI binary, fix that one binary.
 
 Have it return:
 
