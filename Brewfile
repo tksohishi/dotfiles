@@ -88,6 +88,7 @@ cask "slack"
 cask "spotify"
 cask "telegram"
 cask "the-unarchiver"
+cask "ticktick"
 cask "visual-studio-code" # Password prompt: shell command
 cask "zed"
 cask "zoom" # Password prompt: audio device
