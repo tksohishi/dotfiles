@@ -2,8 +2,8 @@
 
 | Upstream | Distilled from | Version | Synced commit | Synced |
 |---|---|---|---|---|
-| [blader/humanizer](https://github.com/blader/humanizer) | `SKILL.md` | 4.0.0 | `a32f24407364c74c812b43c15926d638bee1e072` | 2026-11-23 |
-| [nanaism/yomiyasu](https://github.com/nanaism/yomiyasu) | `skills/yomiyasu/SKILL.md`, `skills/yomiyasu/references/slop-catalog.md`, `skills/yomiyasu/references/gemini-syntax.md` | 3.3.0 | `ddf365b5d5b36a7aa4ffab798dce1b694dbb1afd` | 2026-11-23 |
+| [blader/humanizer](https://github.com/blader/humanizer) | `skills/humanizer/SKILL.md` | 5.0.0 | `a7d8ee075f06e624024beac0d4485b179a5e16ab` | 2026-12-13 |
+| [nanaism/yomiyasu](https://github.com/nanaism/yomiyasu) | `skills/yomiyasu/SKILL.md`, `skills/yomiyasu/references/slop-catalog.md`, `skills/yomiyasu/references/gemini-syntax.md` | 3.5.1 | `f0b626fd7f7a4d466e0f6c6abb31dcd282c1164b` | 2026-12-13 |
 
 ### humanizer license
 

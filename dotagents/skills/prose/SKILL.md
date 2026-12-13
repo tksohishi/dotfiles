@@ -25,10 +25,10 @@ A text to one person stays short: one question, two or three plain sentences, no
 
 Before rewriting a sentence, note these four things; after rewriting, check that they are unchanged. Every other rule applies only inside these limits.
 
-1. Claim: what it says, and the logical relations (cause, contrast, condition, sequence). Don't swap one concept for a neighbor ("the core of X" is not "the goal of X").
-2. Relative weight: what is foregrounded and what is minor. Don't turn a negated item into an added one ("not A but B" into "A and also B") or reorder a ranking. Keep the terms of a comparison.
-3. Assertion strength: an assertion stays asserted, a guess stays a guess. Don't strengthen or weaken hedges. Permission (may), ability (can), obligation (must) and guarantee (always, guarantees) count too; in a spec the difference is the spec. Don't turn "may include" into "can include" or "includes", drop "in some cases", or add "always".
-4. Sentence function: fact, opinion, request, rule, plan, hypothesis, hearsay, figure of speech. None of them may change type. Hearsay doesn't become fact, an opinion doesn't become a flat claim, a request doesn't become a description, a completed change doesn't read as a plan.
+1. Claim: what it says, and the logical relations (cause, contrast, condition, sequence, events at the same time). Cause stays distinct from correlation. Don't swap one concept for a neighbor ("the core of X" is not "the goal of X").
+2. Relative weight: what is foregrounded and what is minor. Don't turn a negated item into an added one ("not A but B" into "A and also B") or reorder a ranking or break a tie. Keep the terms of a comparison and its limits.
+3. Assertion strength: an assertion stays asserted, a guess stays a guess. Don't strengthen or weaken hedges. Permission (may), ability (can), obligation (must) and guarantee (always, guarantees) count too; in a spec the difference is the spec. Don't turn "may include" into "can include" or "includes", drop "in some cases", or add "always". The writer's conclusion keeps its strength; in a style edit, a conclusion you disagree with stays verbatim and the objection goes in the notes.
+4. Sentence function: fact, opinion, request, rule, plan, hypothesis, hearsay, figure of speech. None of them may change type. Hearsay doesn't become fact, an opinion doesn't become a flat claim, a request doesn't become a description, a completed change doesn't read as a plan, a plan doesn't become a promise, an attempt doesn't become a result.
 
 If a sentence can't be fixed without changing one of these, leave it as written and ask instead.
 
@@ -51,21 +51,22 @@ Over-editing is the main failure mode. Fix only the spots where you can name the
 - Keep lists whose items are genuinely parallel (independent changes, steps, owner/result pairs). Don't flatten them into paragraphs just because lists look AI-ish.
 - Keep negations that carry meaning (correcting a likely misreading).
 - Keep the register: plain/polite (常体/敬体) and formal/casual don't change unless asked.
-- Never touch quoted text, titles, proper names, UI labels, identifiers, or code.
+- Never touch quoted text (character for character, quote marks included), titles, proper names, UI labels, identifiers, or code.
+- A writing sample the user provides sets style only; none of its content enters the text.
 
 ### Process
 
 Drafting:
 
 1. Write the text.
-2. Do one self-audit pass against the language file, fixing only what you can name.
+2. Do one self-audit pass against the language file, fixing only what you can name. Don't add fragments, a staged reveal or a punchline to sound conversational.
 
 Editing someone's text:
 
 1. Read it once top to bottom as a first-time reader and note where a reader would stall (a referent you have to look back for, a passive that hides who acts, compressed nouns, a misreadable attachment, a nearby repeat). When the text is a file, read the whole current file from disk, even one you wrote this session, in chunks if it is long.
 2. Rewrite the stall points and the pattern hits. Drop any edit whose readability gain you can't name, and keep the original there. Edit one spot at a time with its neighbors in view; never bulk-replace with sed, perl or a regex pass, even when the same shape repeats.
-3. Re-read source and result side by side for the four meaning axes, and check that nothing was added.
-4. Return the rewritten text, then a short "What changed" list (変えたところ in Japanese), one line per change.
+3. Re-read source and result side by side for the four meaning axes, and check that nothing was added. Compare quotations character by character, recheck any arithmetic against the original counts and units, and restore what a merged list, a dropped qualifier or a removed label carried.
+4. If nothing needs changing, return the text unchanged and say so. Otherwise return the rewritten text, then a short "What changed" list (変えたところ in Japanese), one line per change.
 5. Add at most 3 questions for things you couldn't resolve (an unclear referent, an unknown source, a claim you left as written because fixing it would change its meaning). Pick the ones whose answer changes the text, misreadings of the claim or of who does what first; don't add questions to fill the count. If spots were left out, end with "N more spots" (ほかに N か所).
 6. For a file, say how many sections you reviewed and name any you couldn't cover. A partial pass is reported as partial.
 
