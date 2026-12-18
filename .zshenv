@@ -3,3 +3,5 @@
 typeset -U path
 [ -d /opt/homebrew/bin ] && path=(/opt/homebrew/bin $path)
 [ -d $HOME/.local/bin ] && path=($HOME/.local/bin $path)
+# Machine-specific env every zsh needs, agents and services included (not tracked).
+[ -f ~/.zshenv.local ] && source ~/.zshenv.local
