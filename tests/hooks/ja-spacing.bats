@@ -65,3 +65,17 @@ run_hook() { run bun "$HOOK" <<< "$(jq -nc --arg t "$T" '{hook_event_name:"UserP
   run_hook
   jq -e '.hookSpecificOutput.additionalContext | test("3 ETH")' <<< "$output"
 }
+
+@test "notes bold whose closing ** follows punctuation and precedes Japanese" {
+  user "どう？"
+  claude "結果は**勝ち（won）**でした。"
+  run_hook
+  jq -e '.hookSpecificOutput.additionalContext | test("太字")' <<< "$output"
+}
+
+@test "passes bold with punctuation outside the markers" {
+  user "どう？"
+  claude "結果は**勝ち**（won）でした。 **重要**。"
+  run_hook
+  [ -z "$output" ]
+}
