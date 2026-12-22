@@ -2,43 +2,66 @@
 // Fetch bot-walled pages with headed patchright real-Chrome (see fetch-blocked skill).
 //
 // Usage: patchright-fetch <url>... [--wait <seconds>] [--show]
+//        patchright-fetch --close
 //
-// - Every URL must be on one host. The first call for a host starts a background
-//   Chrome for it; later calls for that host reuse the same window, and it closes
-//   after IDLE_SEC without a request. The focus switch at launch is paid once per
-//   research burst, not per call.
+// - All sites share one background Chrome. The first call starts it, later calls (from
+//   any session) queue on the same window, and --close shuts it down once research is
+//   done. IDLE_SEC without a request closes it too, in case nobody calls --close.
 // - Headed only: headless is detected even on a trusted profile. The window opens
 //   offscreen by default so it doesn't take over the screen; --show puts it onscreen
 //   (needed when a captcha/Press & Hold must be solved by hand) and closes it right
 //   after that call.
-// - Per-host persistent profile under ~/.cache/patchright-fetch/, shared across
-//   projects so a PX-class wall solved once is trusted everywhere; each page's body
-//   text is saved to ~/.cache/patchright-fetch/<host>/<path>.txt. The background
-//   Chrome logs to <host>.log there.
+// - One persistent profile, ~/.cache/patchright-fetch/shared-profile, so a PX-class wall
+//   solved once is trusted in every project; each page's body text is saved to
+//   ~/.cache/patchright-fetch/<host>/<path>.txt. The background Chrome logs to
+//   shared.log there.
 // - --wait is a per-page cap, not a fixed sleep: polls every 2s and moves on once the
 //   body text is stable and no challenge marker is on screen.
 // - Bun auto-installs the pinned patchright below into its global cache on first run;
 //   needs Chrome Canary installed.
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createConnection, createServer, type Socket } from 'node:net'
 
 const IDLE_SEC = 120
-const usage = 'usage: patchright-fetch <url>... [--wait <seconds>] [--show]'
+const CLOSE_SEC = 10
+const usage = 'usage: patchright-fetch <url>... [--wait <seconds>] [--show] | --close'
 const cacheDir = `${process.env.XDG_CACHE_HOME ?? `${process.env.HOME}/.cache`}/patchright-fetch`
-const paths = (host: string) => ({
-  sock: `${cacheDir}/${host}.sock`,
-  lock: `${cacheDir}/${host}.lock`,
-  log: `${cacheDir}/${host}.log`,
-  profile: `${cacheDir}/${host}-profile`,
-})
+const p = {
+  sock: `${cacheDir}/shared.sock`,
+  lock: `${cacheDir}/shared.lock`,
+  log: `${cacheDir}/shared.log`,
+  profile: `${cacheDir}/shared-profile`,
+}
+const hostOf = (u: URL) => u.hostname.replace(/^www\./, '')
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-type Request = { urls: string[]; waitSec: number; show: boolean }
+type Request = { urls: string[]; waitSec: number; show: boolean; close?: boolean }
 type Reply = { out?: string; err?: string; restart?: boolean; done?: boolean; code?: number }
 
 const args = process.argv.slice(2)
-if (args[0] === '--serve') await serve(args[1], args[2] === 'show')
+if (args[0] === '--serve') await serve(args[1] === 'show')
+else if (args.length === 1 && args[0] === '--close') await close()
 else await client(args)
+
+async function close() {
+  const res = await send(p.sock, { urls: [], waitSec: 0, show: false, close: true })
+  if (res === null) {
+    console.log('no background Chrome running')
+    return
+  }
+  if (res === 1) {
+    console.log('left open: another call is waiting on it')
+    return
+  }
+  const deadline = Date.now() + (CLOSE_SEC + 5) * 1000
+  while (existsSync(p.lock) && Date.now() < deadline) await sleep(200)
+  if (existsSync(p.lock)) {
+    console.error(`ERROR: background Chrome is still closing; log: ${p.log}`)
+    process.exit(1)
+  }
+  console.log('closed')
+}
 
 async function client(args: string[]) {
   const showIdx = args.indexOf('--show')
@@ -57,27 +80,24 @@ async function client(args: string[]) {
     console.error(`not a valid URL among: ${args.join(' ')}`)
     process.exit(1)
   }
-  const hostOf = (u: URL) => u.hostname.replace(/^www\./, '')
-  const host = hostOf(urls[0])
-  if (urls.some((u) => hostOf(u) !== host)) {
-    console.error(`all URLs must be on one host (${host}); run once per host`)
-    process.exit(1)
-  }
-  mkdirSync(`${cacheDir}/${host}`, { recursive: true })
-  const p = paths(host)
+  for (const u of urls) mkdirSync(`${cacheDir}/${hostOf(u)}`, { recursive: true })
   const req: Request = { urls: urls.map((u) => u.href), waitSec, show }
 
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 5; attempt++) {
     let res = await send(p.sock, req)
     if (res === null) {
-      const exited = startServer(host, show)
+      let exitCode = startServer(show)
       const deadline = Date.now() + 60000
-      while (res === null && Date.now() < deadline && !exited()) {
-        await new Promise((r) => setTimeout(r, 300))
+      while (res === null && Date.now() < deadline) {
+        const code = exitCode()
+        if (code) break
+        // Exit 0 means another server holds the lock: starting up, or on its way out.
+        if (code === 0) exitCode = startServer(show)
+        await sleep(500)
         res = await send(p.sock, req)
       }
       if (res === null) {
-        console.error(`ERROR: background Chrome for ${host} did not start; log: ${p.log}`)
+        console.error(`ERROR: background Chrome did not start; log: ${p.log}`)
         try {
           console.error(readFileSync(p.log, 'utf8').trim().split('\n').slice(-5).join('\n'))
         } catch {}
@@ -85,14 +105,15 @@ async function client(args: string[]) {
       }
     }
     if (res !== 'restart') process.exit(res)
-    // The running window is in the other --show mode; it is shutting down, so wait for its socket to go.
-    const deadline = Date.now() + 15000
-    while (existsSync(p.sock) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 200))
+    // The server is shutting down; wait for it to go before starting the next one.
+    const deadline = Date.now() + (CLOSE_SEC + 5) * 1000
+    while (existsSync(p.lock) && Date.now() < deadline) await sleep(200)
   }
+  console.error('ERROR: the background Chrome kept restarting; try again')
   process.exit(1)
 }
 
-// null when nothing is listening, 'restart' when the server is in the other mode, else the exit code.
+// null when nothing is listening, 'restart' when the server is shutting down, else the exit code.
 function send(sock: string, req: Request): Promise<number | 'restart' | null> {
   return new Promise((resolve) => {
     let settled = false
@@ -127,34 +148,42 @@ function send(sock: string, req: Request): Promise<number | 'restart' | null> {
   })
 }
 
-function startServer(host: string, show: boolean): () => boolean {
-  const log = openSync(paths(host).log, 'w')
-  const child = spawn(process.execPath, [process.argv[1], '--serve', host, show ? 'show' : 'offscreen'], {
+// Returns a getter for the server's exit code, null while it runs.
+function startServer(show: boolean): () => number | null {
+  const log = openSync(p.log, 'a')
+  const child = spawn(process.execPath, [process.argv[1], '--serve', show ? 'show' : 'offscreen'], {
     detached: true,
     stdio: ['ignore', log, log],
   })
-  let exited = false
-  child.on('exit', () => {
-    exited = true
+  closeSync(log)
+  let code: number | null = null
+  child.on('exit', (c) => {
+    code = c ?? 1
   })
   child.unref()
-  return () => exited
+  return () => code
 }
 
-async function serve(host: string, show: boolean) {
-  const p = paths(host)
-  // One Chrome per host profile: a second one dies on Chrome's SingletonLock. A
-  // live holder means another server won the race; its socket will answer.
-  if (existsSync(p.lock)) {
-    const pid = Number(readFileSync(p.lock, 'utf8'))
+// One Chrome per profile: a second one dies on Chrome's SingletonLock.
+function takeLock(): boolean {
+  for (let i = 0; i < 2; i++) {
     try {
-      if (pid > 0 && pid !== process.pid) {
-        process.kill(pid, 0)
-        process.exit(0)
-      }
+      writeFileSync(p.lock, String(process.pid), { flag: 'wx' })
+      return true
     } catch {}
+    try {
+      process.kill(Number(readFileSync(p.lock, 'utf8')), 0)
+      return false
+    } catch {
+      rmSync(p.lock, { force: true })
+    }
   }
-  writeFileSync(p.lock, String(process.pid))
+  return false
+}
+
+async function serve(show: boolean) {
+  if (!takeLock()) process.exit(0)
+  writeFileSync(p.log, '')
 
   // Chrome activates itself on launch even with the window offscreen, stealing keyboard
   // focus from whatever the user is typing in. Hand focus back, but only while Canary is
@@ -172,15 +201,36 @@ async function serve(host: string, show: boolean) {
   }
 
   let ctx: any
+  let chromePid = 0
+  const chromeAlive = () => {
+    if (!chromePid) return false
+    try {
+      return process.kill(chromePid, 0)
+    } catch {
+      return false
+    }
+  }
   let stopping = false
   let idle: ReturnType<typeof setTimeout> | undefined
   const server = createServer()
+  const pending = new Set<Socket>()
+  const RESTART = `${JSON.stringify({ restart: true })}\n`
   const shutdown = async () => {
     if (stopping) return
     stopping = true
     clearTimeout(idle)
     server.close()
-    await ctx?.close().catch(() => {})
+    for (const sock of pending) sock.end(RESTART)
+    // close() can hang after Chrome is gone, while its crash handlers linger until this
+    // process exits, so wait for the Chrome process itself instead.
+    let closed = false
+    ctx?.close().then(() => (closed = true), () => {})
+    const deadline = Date.now() + CLOSE_SEC * 1000
+    while (!closed && chromeAlive() && Date.now() < deadline) await sleep(100)
+    if (!closed && chromeAlive()) {
+      console.error(`Chrome ${chromePid} did not exit in ${CLOSE_SEC}s; killing it`)
+      process.kill(-chromePid, 'SIGKILL')
+    }
     restoreFocus()
     rmSync(p.sock, { force: true })
     rmSync(p.lock, { force: true })
@@ -207,6 +257,8 @@ async function serve(host: string, show: boolean) {
     rmSync(p.lock, { force: true })
     process.exit(1)
   }
+  // Chrome is this process's only child and leads its own process group.
+  chromePid = Number(execFileSync('pgrep', ['-P', String(process.pid), '-f', p.profile]).toString().trim())
   restoreFocus()
   ctx.on('close', shutdown)
   const page = ctx.pages()[0] ?? (await ctx.newPage())
@@ -220,17 +272,37 @@ async function serve(host: string, show: boolean) {
       if (i < 0) return
       const req: Request = JSON.parse(buf.slice(0, i))
       buf = ''
+      if (stopping) {
+        sock.end(RESTART)
+        return
+      }
+      pending.add(sock)
       queue = queue.then(() => handle(req, sock))
     })
+    sock.on('close', () => pending.delete(sock))
     sock.on('error', () => {})
   })
 
   async function handle(req: Request, sock: Socket) {
+    if (stopping) return
+    // Not pending any more: the caller gave up while queued.
+    if (!pending.delete(sock)) {
+      arm()
+      return
+    }
     clearTimeout(idle)
     const reply = (m: Reply) => sock.writable && sock.write(`${JSON.stringify(m)}\n`)
-    if (req.show !== show) {
-      reply({ restart: true })
+    if (req.close) {
+      const busy = pending.size > 0
+      reply({ done: true, code: busy ? 1 : 0 })
       sock.end()
+      if (busy) arm()
+      else await shutdown()
+      return
+    }
+    // The window position is fixed at launch, so --show needs a new Chrome.
+    if (req.show && !show) {
+      sock.end(RESTART)
       await shutdown()
       return
     }
@@ -238,7 +310,7 @@ async function serve(host: string, show: boolean) {
     for (const href of req.urls) code = Math.max(code, await fetchOne(new URL(href), req, reply))
     reply({ done: true, code })
     sock.end()
-    if (show) await shutdown()
+    if (req.show) await shutdown()
     else arm()
   }
 
@@ -246,7 +318,7 @@ async function serve(host: string, show: boolean) {
   const outPath = (u: URL) => {
     const slug = `${u.pathname}${u.search}`.replace(/^\/+|\/+$/g, '').replace(/[^A-Za-z0-9._-]+/g, '_')
     const name = slug || 'index'
-    return `${cacheDir}/${host}/${/\.(txt|md)$/.test(name) ? name : `${name}.txt`}`
+    return `${cacheDir}/${hostOf(u)}/${/\.(txt|md)$/.test(name) ? name : `${name}.txt`}`
   }
 
   async function fetchOne(url: URL, req: Request, reply: (m: Reply) => unknown): Promise<number> {
