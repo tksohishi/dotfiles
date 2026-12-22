@@ -391,6 +391,23 @@ bash_input() {
   [[ "$output" == *deny* ]]
 }
 
+@test "denies codex exec bypass flag across a line continuation" {
+  run "$HOOK" <<< "$(bash_input $'codex exec \\\n  --dangerously-bypass-approvals-and-sandbox task')"
+  [[ "$output" == *deny* ]]
+}
+
+@test "allows agent-browser and --all in different segments" {
+  run "$HOOK" <<< "$(bash_input $'cat > r.md <<EOF\n- agent-browser install fetched chrome\n- gog chat spaces list --all\nEOF')"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
+@test "allows --all after a pipe from agent-browser" {
+  run "$HOOK" <<< "$(bash_input 'agent-browser get text body | rg --all-match foo')"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
 @test "allows plain codex exec" {
   run "$HOOK" <<< "$(bash_input 'codex exec "review this diff"')"
   [ "$status" -eq 0 ]

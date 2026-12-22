@@ -172,6 +172,7 @@ fi
 # deny rules in dotclaude/settings.json (e.g. `codex exec *--dangerously-bypass*`)
 # that scripts/sync-allowlist.ts cannot express as Codex prefix_rules. Substring
 # match on flag mirrors the `*flag*` wildcard semantics of the source rules.
+CMD_JOINED=${CMD_BARE//$'\\\n'/ }
 BYPASS_PAIRS=(
   'codex|--dangerously-bypass'
   'codex|danger-full-access'
@@ -184,8 +185,9 @@ BYPASS_PAIRS=(
 for pair in "${BYPASS_PAIRS[@]}"; do
   bin=${pair%%|*}
   flag=${pair#*|}
-  bin_re="(^|[[:space:];&|])$bin[[:space:]]"
-  if [[ "$CMD_BARE" =~ $bin_re ]] && [[ "$CMD_BARE" == *"$flag"* ]]; then
+  # The flag must sit in the same command segment as bin, so prose in a heredoc naming both does not trip it.
+  bin_re="(^|[[:space:];&|(])$bin[[:space:]][^;&|"$'\n'"]*$flag"
+  if [[ "$CMD_JOINED" =~ $bin_re ]]; then
     jq -nc --arg reason "'$bin' with '$flag' is blocked: it bypasses the agent's sandbox, hooks, or config gates. Run the tool without the bypass flag; if the gate itself is wrong, surface that to the user instead of bypassing it." '{
       hookSpecificOutput: {
         hookEventName: "PreToolUse",
