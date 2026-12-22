@@ -16,6 +16,7 @@ Look for clusters, not single hits. One "however" or one short punchy sentence i
 ### Language and grammar
 
 7. AI vocabulary. additionally, align with, crucial, delve, enduring, enhance, fostering, garner, highlight (verb), interplay, intricate, key (adj.), landscape (abstract), meaningful, pivotal, quietly, robust, showcase, tapestry, testament, underscore, valuable, vibrant. These co-occur; use the plain word. A literal use stays ("turned the key quietly").
+   Also legal or procedural nouns where a plain clause says it, even when another poster used the noun: "the recusal you proposed" → "the rule that a member who signed an action does not approve it".
 8. Copula avoidance. "serves as", "stands as", "boasts", "features" where "is" or "has" works. Use is/are/has.
 9. Negative parallelism. "It's not just X, it's Y", "not merely a song, but a statement", and tailing fragments like "..., no guessing." State Y directly, or write the negation as a real clause ("without forcing the user to guess"). Keep a negation that corrects a likely misreading, or a contrast where both halves inform ("We didn't lose the backups. We lost the encryption keys.").
 10. Rule of three. Ideas forced into triplets to sound complete ("innovation, inspiration, and insights"). Keep the items that have content; drop the filler ones.
@@ -59,6 +60,7 @@ Look for clusters, not single hits. One "however" or one short punchy sentence i
 35. Repeated sentence openings. "She checked the address. She checked the door. She knocked." Combine or lead with the action. Keep a deliberate repetition ("She came. She saw. She conquered.").
 36. Vague association. "associated with", "involved in", "linked to" where the text knows the relationship: "was involved in the bakery, with responsibility for boxes" → "folded boxes in the bakery". Keep it when that's all the source knows, or when a study's finding is an association.
 37. Re-explaining what the reader knows. "As you know, we agreed ..." before the answer in a reply. Lead with the decision; keep the evidence they asked for and what they need to do next.
+38. Misaddressed thanks. "Thanks for the reply" when the reply went to someone else in the thread. Thank only for what was addressed to the writer, or open with the position.
 
 ### What not to flag
 
