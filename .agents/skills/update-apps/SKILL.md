@@ -1,6 +1,6 @@
 ---
 name: update-apps
-description: Update all Homebrew packages and casks, and check for Mac App Store updates
+description: Update all Homebrew packages and casks, and check for Mac App Store and macOS updates
 model: opus
 ---
 
@@ -95,9 +95,11 @@ It summarizes **only entries strictly newer than the passed `claude_version`**. 
 
 Cover new features, breaking changes, settings/hooks schema changes, and notable bug fixes. Skip trivial entries (typo fixes, internal refactors). Return the installed version plus the summarized entries; the main session then sets `claude_version` in the state to the installed version.
 
-### Mac App Store subagent
+### Mac App Store and macOS subagent
 
 Run `mas outdated`. Return pending updates (app id, name, current → new version), or "none". If any exist, the main session reports them in the `### 🍎 Mac App Store` section with a note to run `mas upgrade` (it requires a password). Informational only — never add them to `open_items`; if the user leaves one pending, the next run's `mas outdated` will surface it again on its own.
+
+Then run `sw_vers -productVersion` and `softwareupdate --list` (no sudo, a few seconds). Return the installed macOS version and each pending item (label, title, version, size, whether it needs a restart), or "none". Never run `softwareupdate --install`: it needs an admin password and may restart the Mac. The main session reports them in `### 🖥️ macOS`, telling the user to install from System Settings → General → Software Update. Informational like Mac App Store: never persisted to `open_items`.
 
 ### prose upstream subagent
 
@@ -125,6 +127,7 @@ Structure the report as sections with the emojis below. Section headers are orga
 - `### ⚙️ mise tools` — mise-managed tool upgrades
 - `### 🤖 Claude Code` — include current version in the header, e.g. `### 🤖 Claude Code (2.1.148)`
 - `### 🍎 Mac App Store` — pending mas updates (informational; never persisted to `open_items`)
+- `### 🖥️ macOS` — pending `softwareupdate` items: macOS itself (current → new, flag a restart) and Command Line Tools (informational; never persisted to `open_items`)
 - `### ✍️ prose upstream` — upstream changes to humanizer/yomiyasu not yet distilled into `prose`
 - `### 🧹 Cleanup` — cache pruning and `brew cleanup` results, plus each package step 8 found as a 🟡 item with `./install.sh --skip-macos` (or `brew uninstall <name>`) to remove it
 - `### ✨ New & noteworthy` — interesting new formulae/casks
