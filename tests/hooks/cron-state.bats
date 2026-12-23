@@ -121,3 +121,21 @@ record() {
   run statusline s1
   [[ "$output" != *🕐* ]]
 }
+
+@test "a new job clears dead processes' records after 30 days" {
+  crons="$HOME/.claude/state/crons"
+  sleep 30 3>&- &
+  live="$!-$(ps -o lstart= -p $! | tr -cd '[:alnum:]')"
+  record 99999999-old s1 1
+  record 99999998-recent s1 1
+  record "$live" s1 1
+  touch -t "$(date -v-32d +%Y%m%d%H%M)" "$crons/99999999-old" "$crons/$live"
+  touch -t "$(date -v-29d +%Y%m%d%H%M)" "$crons/99999998-recent"
+  run create "13,43 * * * *" "" 1792545499302.25
+  kill $!
+  [ "$status" -eq 0 ]
+  [ ! -e "$crons/99999999-old" ]
+  [ -f "$crons/99999998-recent/j1" ]
+  [ -f "$crons/$live/j1" ]
+  [ -f "$DIR/j1" ]
+}

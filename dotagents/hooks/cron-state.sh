@@ -55,3 +55,10 @@ fi
 mkdir -p "$dir"
 session=$(jq -r '.session_id // empty' <<< "$input")
 printf '%s\n%s\n' "$fire $recurring $(date +%s) $offset ${minutes[*]}" "$session" > "$dir/$id"
+
+# Recurring crons end at 30 days, so by then no resume can need a dead process's records.
+find "${dir%/*}" -mindepth 1 -maxdepth 1 -type d -mtime +30 | while IFS= read -r old; do
+  owner=${old##*/}
+  alive=$(ps -o lstart= -p "${owner%%-*}" 2>/dev/null | tr -cd '[:alnum:]')
+  [ "$owner" = "${owner%%-*}-$alive" ] || rm -r "$old"
+done
