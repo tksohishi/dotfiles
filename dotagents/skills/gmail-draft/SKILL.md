@@ -1,6 +1,6 @@
 ---
 name: gmail-draft
-description: Create Gmail drafts via gog using an HTML body to avoid plain-text wrapping at ~78 chars that breaks lines mid-sentence. Use when drafting any Gmail message (reply or new) with multi-paragraph or bulleted content. Always drafts for user review; does not send.
+description: Turn a finished message into a Gmail draft via gog - HTML body that avoids plain-text wrapping at ~78 chars, reply-all recipients, threading, signature. Use when creating any Gmail draft (reply or new); the text itself comes from outbound-draft. Always drafts for user review; does not send.
 model: opus
 ---
 
@@ -14,7 +14,7 @@ Draft a Gmail message through `gog` using HTML, avoiding the plain-text wrap-mid
 
 ## Workflow
 
-Load the `prose` skill before writing the body and apply it while drafting.
+This skill covers only the Gmail side: HTML, recipients, threading, signature. What the message says comes first, from the `outbound-draft` skill; load it if the body is not written yet, and carry the finished text over unchanged.
 
 1. Write the email body as HTML to a project-local `tmp/drafts/<name>.html` (or `/tmp/drafts/` if the project has no `tmp/`). The `drafts/` segment is what triggers the publish-bound prose hook (no emdash/§ check), and project `tmp/` is covered by the global gitignore so files won't be committed accidentally.
 2. Run:
@@ -77,13 +77,6 @@ Dear <name>,
 The sign-off and name sit on consecutive lines with NO blank spacer between them — either two adjacent `gmail_default` divs or one div with a single `<br>` (matches the user's own sent mail; a blank line there reads as a gap the user never types).
 
 Signature content is personal data and does not live in this file. Read the per-account signature conventions (sign-off, name form, title/company/contact lines) from the user's `~/.claude/personal.md` ("Gmail Signatures" section) and any "Signature" entry in the project's AGENTS.md matching the `-a` account. Multi-line signature blocks go in one div with `<br>` line breaks inside. If no convention is found for the account, ask the user once and suggest saving it there.
-
-## Wording
-
-- Facts only; no speculation on the user's behalf. Describe what was observed or documented (what happened, what a document says, what a video shows) and let the recipient draw their own conclusions. Never write diagnoses, assumed causes, or opinions as the user's view ("so I assume the joint did not seal fully") unless the user explicitly asks to include their take. When a claim feels like analysis, replace it with the observation behind it ("water is still getting through around that connection").
-- Write like a person, not a spec. The email reads as written by the user; technical qualifiers sound machine-generated. Example the user corrected: "around 5:10 pm, Eastern Daylight Time (UTC-4)" → "around 5:10 pm Eastern Time (New York)". Before finalizing, reread for phrasing no ordinary correspondent would use (UTC offsets, RFC-style dates, over-qualified units) and simplify.
-- Keep it short. Don't explain what the recipient can read for themselves in an attachment, a forwarded message, or a linked page; refer to it ("notice below", "see attached") and state only the ask and what you need from them. No restating the attachment's contents, no walkthrough of options the recipient will see on the form, no closing paragraph that repeats the request. A first draft that runs past three short paragraphs is a signal to cut. Example the user cut: an 8-paragraph request to a property manager that summarized the HOA notice, listed every form field, and explained Option A vs B became 2 short paragraphs plus the forwarded notice.
-- Match date/time precision to what the recipient needs. When the recipient already has the specifics (calendar invite exists, they proposed the time) or only needs the gist, say just "Tuesday" — not "Tuesday, August 25 at 4pm Eastern". Full date/time only when it's new information the recipient must act on (e.g. proposing times). User correction, Aug 2026; his own style: "Scheduled a call on Monday."
 
 ## Common gotchas
 
