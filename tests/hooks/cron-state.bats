@@ -12,7 +12,17 @@ create() {
   "$HOOK" <<< "{\"session_id\":\"s1\",\"tool_name\":\"CronCreate\",\"tool_input\":{\"cron\":\"$1\",\"prompt\":\"x\"$2},\"tool_response\":{\"id\":\"j1\",\"humanSchedule\":\"Every 30 minutes\",\"recurring\":true,\"nextFireAt\":$3}}"
 }
 
-fields() { cut -d' ' -f"$1" "$DIR/j1"; }
+fields() { head -1 "$DIR/j1" | cut -d' ' -f"$1"; }
+
+statusline() {
+  "$BATS_TEST_DIRNAME/../../dotclaude/statusline.sh" <<< "{\"session_id\":\"$1\",\"workspace\":{\"current_dir\":\"$HOME\"}}"
+}
+
+# record <process key> <session_id> <created>
+record() {
+  mkdir -p "$HOME/.claude/state/crons/$1"
+  printf '%s\n%s\n' "1 true $3 0 13 43" "$2" > "$HOME/.claude/state/crons/$1/j1"
+}
 
 @test "13,43 records minutes and the scheduler offset" {
   run create "13,43 * * * *" "" 1792545499302.25
@@ -67,4 +77,47 @@ fields() { cut -d' ' -f"$1" "$DIR/j1"; }
   run "$HOOK" <<< '{"tool_name":"CronCreate","tool_input":{"cron":"* * * * *"},"tool_response":{"id":"j1","nextFireAt":1}}'
   [ "$status" -eq 0 ]
   [ ! -d "$HOME/.claude/state/crons" ]
+}
+
+@test "the record names its session" {
+  create "13,43 * * * *" "" 1792545499302
+  [ "$(sed -n 2p "$DIR/j1")" = s1 ]
+}
+
+@test "statusline takes over a resumed session's jobs from a dead process" {
+  record 99999999-gone s1 "$(date +%s)"
+  run statusline s1
+  [ "$status" -eq 0 ]
+  [[ "$output" == *🕐* ]]
+  [ -f "$DIR/j1" ]
+  run statusline s2
+  [[ "$output" == *🕐* ]]
+}
+
+@test "statusline leaves another session's jobs alone" {
+  record 99999999-gone s1 "$(date +%s)"
+  run statusline s2
+  [ "$status" -eq 0 ]
+  [[ "$output" != *🕐* ]]
+  [ -f "$HOME/.claude/state/crons/99999999-gone/j1" ]
+}
+
+@test "statusline leaves jobs whose process still runs" {
+  sleep 30 3>&- &
+  live="$!-$(ps -o lstart= -p $! | tr -cd '[:alnum:]')"
+  record "$live" s1 "$(date +%s)"
+  run statusline s1
+  kill $!
+  [ "$status" -eq 0 ]
+  [[ "$output" != *🕐* ]]
+  [ -f "$HOME/.claude/state/crons/$live/j1" ]
+}
+
+@test "statusline shows a recurring job for 30 days" {
+  record "${DIR##*/}" s1 $(( $(date +%s) - 29 * 86400 ))
+  run statusline s1
+  [[ "$output" == *🕐* ]]
+  record "${DIR##*/}" s1 $(( $(date +%s) - 31 * 86400 ))
+  run statusline s1
+  [[ "$output" != *🕐* ]]
 }

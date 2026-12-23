@@ -169,12 +169,26 @@ if [ -n "${CLAUDE_PID:-}" ]; then
   started=$(ps -o lstart= -p "$CLAUDE_PID" 2>/dev/null | tr -cd '[:alnum:]' || true)
   [ -n "$started" ] && cron_key="$CLAUDE_PID-$started"
 fi
+# A resumed session keeps its crons under a new process: take over the files
+# this session left behind, unless the process that wrote them still runs.
+session=$(echo "$input" | jq -r '.session_id // empty')
+if [ -n "$cron_key" ] && [ -n "$session" ]; then
+  while IFS= read -r f; do
+    owner=${f%/*}
+    owner=${owner##*/}
+    [ "$owner" = "$cron_key" ] && continue
+    alive=$(ps -o lstart= -p "${owner%%-*}" 2>/dev/null | tr -cd '[:alnum:]' || true)
+    [ "$owner" = "${owner%%-*}-$alive" ] && continue
+    mkdir -p "$HOME/.claude/state/crons/$cron_key"
+    mv "$f" "$HOME/.claude/state/crons/$cron_key/" 2>/dev/null || true
+  done < <(grep -lxF -- "$session" "$HOME/.claude/state/crons"/*/* 2>/dev/null || true)
+fi
 for f in ${cron_key:+"$HOME/.claude/state/crons/$cron_key"/*}; do
   [ -f "$f" ] || continue
   read -r fire recurring created offset minutes < "$f"
   next=""
   if [ "$recurring" = "true" ]; then
-    [ $(( created + 7 * 86400 )) -gt "$now" ] || continue
+    [ $(( created + 30 * 86400 )) -gt "$now" ] || continue
     if [ "$fire" -gt "$now" ]; then
       next=$fire
     elif [ -n "$minutes" ]; then

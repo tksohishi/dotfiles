@@ -5,7 +5,8 @@
 # humanSchedule can be prose ("Every 30 minutes"), so parse tool_input.cron.
 # Keyed by the Claude process, not session_id: /clear issues a new session_id
 # but session-only crons live as long as the process. The start time guards
-# against PID reuse.
+# against PID reuse. Resuming does the reverse (same session_id, new process),
+# so line 2 holds the session_id and statusline.sh moves the file to the new key.
 input=$(cat)
 [ -n "${CLAUDE_PID:-}" ] || exit 0
 started=$(ps -o lstart= -p "$CLAUDE_PID" | tr -cd '[:alnum:]')
@@ -52,4 +53,5 @@ if [ ${#minutes[@]} -gt 0 ]; then
 fi
 
 mkdir -p "$dir"
-echo "$fire $recurring $(date +%s) $offset ${minutes[*]}" > "$dir/$id"
+session=$(jq -r '.session_id // empty' <<< "$input")
+printf '%s\n%s\n' "$fire $recurring $(date +%s) $offset ${minutes[*]}" "$session" > "$dir/$id"
