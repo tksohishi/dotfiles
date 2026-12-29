@@ -78,7 +78,6 @@ cask "granola"
 cask "ledger-wallet"
 cask "logi-options+"
 cask "notion-calendar"
-cask "nordvpn" # Password prompt: pkg installer
 cask "notion-cli"
 cask "openusage"
 cask "qlmarkdown"
