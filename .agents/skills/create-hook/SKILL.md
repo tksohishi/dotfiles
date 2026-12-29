@@ -26,16 +26,16 @@ If the hook concept applies to both file-edit tools, you need two wirings: `Writ
 
 ### 3. Does it need agent-specific behavior?
 
-Detect Codex via the input JSON:
+Detect Codex via the environment, and prefix the hook's command in `dotcodex/hooks.json` with `HOOK_AGENT=codex `:
 
 ```bash
 IS_CODEX=false
-if echo "$TOOL_INPUT" | jq -e 'has("model")' >/dev/null 2>&1; then
+if [ "${HOOK_AGENT:-}" = codex ]; then
   IS_CODEX=true
 fi
 ```
 
-`model` is in Codex's input but not Claude's. **Do not use `permission_mode`** — both agents populate it.
+**Do not infer the agent from input fields** (`model`, `permission_mode`): both agents populate them.
 
 Two patterns where you'll need `$IS_CODEX`:
 

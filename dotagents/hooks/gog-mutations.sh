@@ -17,8 +17,8 @@
 # itself will fail anyway, and a broken hook must not block unrelated work.
 #
 # Codex PreToolUse supports only allow/deny, so "ask" downgrades to "deny"
-# there (same detection as bash-antipatterns.sh: Codex includes "model" in
-# the hook input, Claude doesn't).
+# there. Codex is identified by HOOK_AGENT=codex, set in dotcodex/hooks.json;
+# the input JSON does not tell the agents apart.
 
 TOOL_INPUT=$(cat)
 CMD=$(echo "$TOOL_INPUT" | jq -r '.tool_input.command')
@@ -107,7 +107,7 @@ while IFS= read -r seg; do
       end
   ' 2>/dev/null)
   if [[ -n "$resolved" ]]; then
-    if echo "$TOOL_INPUT" | jq -e 'has("model")' >/dev/null 2>&1; then
+    if [ "${HOOK_AGENT:-}" = codex ]; then
       decision="deny"
       reason="'gog $resolved' mutates Google-side state and is blocked in this agent (Codex hooks cannot prompt). Ask the user to run it, or run it from Claude Code where it prompts for confirmation."
     else

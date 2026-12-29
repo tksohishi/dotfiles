@@ -91,7 +91,7 @@ codex_input() {
 }
 
 @test "denies (not asks) under Codex" {
-  run "$HOOK" <<< "$(codex_input 'gog calendar delete 123')"
+  HOOK_AGENT=codex run "$HOOK" <<< "$(codex_input 'gog calendar delete 123')"
   [[ "$output" == *'"deny"'* ]]
   [[ "$output" != *'"ask"'* ]]
 }
@@ -139,4 +139,17 @@ codex_input() {
 @test "asks on gog in pipeline segment" {
   run "$HOOK" <<< "$(bash_input 'cat ids.txt | gog gmail send --to a@b.c')"
   [[ "$output" == *'"ask"'* ]]
+}
+
+@test "asks when the input has model but the agent is not Codex" {
+  run "$HOOK" <<< "$(codex_input 'gog calendar create --summary test')"
+  [[ "$output" == *'"ask"'* ]]
+}
+
+@test "every hook that reads HOOK_AGENT gets it from the Codex wiring" {
+  root="$BATS_TEST_DIRNAME/../.."
+  for path in $(grep -l 'HOOK_AGENT:-' "$root"/dotagents/hooks/*.sh); do
+    jq -e --arg c "HOOK_AGENT=codex \$HOME/.codex/hooks/$(basename "$path")" \
+      '[.hooks.PreToolUse[].hooks[].command] | index($c) != null' "$root/dotcodex/hooks.json"
+  done
 }

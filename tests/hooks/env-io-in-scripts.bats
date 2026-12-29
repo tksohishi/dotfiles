@@ -27,9 +27,17 @@ EOF
   cat > "$BATS_TEST_TMPDIR/scripts/x.ts" <<'EOF'
 const raw = readFileSync(".env", "utf8");
 EOF
-  run "$HOOK" <<< "$(codex_input 'bun scripts/x.ts' "$BATS_TEST_TMPDIR")"
+  HOOK_AGENT=codex run "$HOOK" <<< "$(codex_input 'bun scripts/x.ts' "$BATS_TEST_TMPDIR")"
   [[ "$output" == *'"deny"'* ]]
   [[ "$output" != *'"ask"'* ]]
+}
+
+@test "asks when the input has model but the agent is not Codex" {
+  cat > "$BATS_TEST_TMPDIR/x.ts" <<'EOF'
+const raw = readFileSync(".env", "utf8");
+EOF
+  run "$HOOK" <<< "$(codex_input 'bun x.ts' "$BATS_TEST_TMPDIR")"
+  [[ "$output" == *'"ask"'* ]]
 }
 
 @test "asks when cd precedes the interpreter (absolute)" {

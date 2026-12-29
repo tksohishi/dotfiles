@@ -21,8 +21,8 @@
 # was noise without a matching gain in coverage.
 #
 # Codex PreToolUse supports only allow/deny, so "ask" downgrades to "deny"
-# there (same detection as bash-antipatterns.sh: Codex includes "model" in
-# the hook input, Claude doesn't).
+# there. Codex is identified by HOOK_AGENT=codex, set in dotcodex/hooks.json;
+# the input JSON does not tell the agents apart.
 # Fail open: any parse error, missing tool, or unreadable file exits silently.
 
 TOOL_INPUT=$(cat)
@@ -74,7 +74,7 @@ RULE='The agent may not read or write .env through any tool. Print the value and
 
 emit() {
   local detail="$1" decision reason
-  if printf '%s' "$TOOL_INPUT" | jq -e 'has("model")' >/dev/null 2>&1; then
+  if [ "${HOOK_AGENT:-}" = codex ]; then
     decision="deny"
     reason="$detail $RULE (Codex hooks cannot prompt, so this is blocked; ask the user to run it if it is legitimate.)"
   else

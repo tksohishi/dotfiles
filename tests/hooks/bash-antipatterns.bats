@@ -509,6 +509,8 @@ bash_input() {
 
 @test "downgrades secret-store ask to deny for Codex" {
   run "$HOOK" <<< "$(jq -n '{model: "gpt-5", tool_input: {command: "op read op://v/i/f"}}')"
+  [[ "$output" == *'"permissionDecision":"ask"'* ]]
+  HOOK_AGENT=codex run "$HOOK" <<< "$(jq -n '{model: "gpt-5", tool_input: {command: "op read op://v/i/f"}}')"
   [[ "$output" == *'"permissionDecision":"deny"'* ]]
   [[ "$output" == *'Codex hooks cannot prompt'* ]]
 }

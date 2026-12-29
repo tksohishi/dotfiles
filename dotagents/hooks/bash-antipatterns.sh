@@ -217,8 +217,8 @@ CMD_START="(^|[;&|(\`\"'${NL}])[[:space:]]*"
 SECRET_STORE_READ_RE="find-(generic|internet)-password|${CMD_START}op[[:space:]]+(read|item[[:space:]]+get)([[:space:]]|\$)|gcloud[[:space:]]+([^|;&]*[[:space:]])?secrets[[:space:]]+versions[[:space:]]+access|get-secret-value|${CMD_START}vault[[:space:]]+(kv[[:space:]]+get|read)([[:space:]]|\$)"
 if [[ "$CMD" =~ $SECRET_STORE_READ_RE ]]; then
   REASON="This command reads a secret out of a secret store (keychain / 1Password / cloud secret manager / Vault). Confirm it is what the user asked for; a value read here must not be printed, logged, or sent anywhere."
-  # Codex PreToolUse accepts only allow/deny; `model` is a Codex-only input field.
-  if echo "$TOOL_INPUT" | jq -e 'has("model")' >/dev/null 2>&1; then
+  # Codex PreToolUse accepts only allow/deny; dotcodex/hooks.json sets HOOK_AGENT.
+  if [ "${HOOK_AGENT:-}" = codex ]; then
     DECISION="deny"
     REASON="$REASON (Codex hooks cannot prompt, so this is blocked; ask the user to run it if it is legitimate.)"
   else

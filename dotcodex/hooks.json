@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$HOME/.codex/hooks/bash-antipatterns.sh"
+            "command": "HOOK_AGENT=codex $HOME/.codex/hooks/bash-antipatterns.sh"
           },
           {
             "type": "command",
@@ -23,11 +23,11 @@
           },
           {
             "type": "command",
-            "command": "$HOME/.codex/hooks/gog-mutations.sh"
+            "command": "HOOK_AGENT=codex $HOME/.codex/hooks/gog-mutations.sh"
           },
           {
             "type": "command",
-            "command": "$HOME/.codex/hooks/env-io-in-scripts.sh"
+            "command": "HOOK_AGENT=codex $HOME/.codex/hooks/env-io-in-scripts.sh"
           },
           {
             "type": "command",
