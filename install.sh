@@ -4,53 +4,32 @@ set -e
 DOTFILES_DIR="$(cd "$(dirname "$0")" && pwd)"
 SKIP_BREW=false
 SKIP_MACOS=false
+SKIP_AGENTS=false
 
 for arg in "$@"; do
     case "$arg" in
         --skip-brew) SKIP_BREW=true ;;
         --skip-macos) SKIP_MACOS=true ;;
+        --skip-agents) SKIP_AGENTS=true ;;
         -h|--help)
-            echo "Usage: $(basename "$0") [--skip-brew] [--skip-macos]"
+            echo "Usage: $(basename "$0") [--skip-brew] [--skip-macos] [--skip-agents]"
             echo "  --skip-brew   skip Homebrew install and Brewfile bundle"
             echo "  --skip-macos  skip macOS defaults (macos.sh)"
+            echo "  --skip-agents skip agent configs, hooks, skills and bin/ (scripts/install-agents.sh)"
+            echo "Installs from ~/.Brewfile when it exists, otherwise from the repo's Brewfile."
             exit 0
+            ;;
+        *)
+            echo "Unknown option: $arg (see --help)" >&2
+            exit 1
             ;;
     esac
 done
 
-if [ "$SKIP_BREW" = false ]; then
-    # Ask for sudo password upfront and keep session alive
-    echo "You will be prompted for your macOS password for Homebrew setup."
-    password_casks=$(grep '# Password prompt:' "$DOTFILES_DIR/Brewfile" | sed 's/.*cask "\([^"]*\)".*/\1/')
-    if [ -n "$password_casks" ]; then
-        echo "These casks will also prompt for your password during installation:"
-        echo "$password_casks" | while read -r c; do echo "  - $c"; done
-    fi
-    sudo -v
-    while true; do sudo -n true; sleep 60; kill -0 "$$" || exit; done 2>/dev/null &
+# A machine with its own app list keeps it in ~/.Brewfile, which replaces the repo's (.zshrc makes the same choice)
+BREWFILE="$DOTFILES_DIR/Brewfile"
+[ -f "$HOME/.Brewfile" ] && BREWFILE="$HOME/.Brewfile"
 
-    # Install Homebrew if not present
-    if ! command -v brew &>/dev/null; then
-        echo "Installing Homebrew..."
-        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-        eval "$(/opt/homebrew/bin/brew shellenv)"
-    fi
-
-    # Homebrew refuses to load formulae from third-party taps until they are trusted
-    for tap in $(sed -n 's/^tap "\([^"]*\)".*/\1/p' "$DOTFILES_DIR/Brewfile"); do
-        brew tap "$tap" && brew trust --tap "$tap"
-    done
-
-    # A package dropped from the Brewfile stays installed and can clash with its replacement (agy vs antigravity-cli)
-    # Without --force, cleanup lists what it would remove and asks before removing anything
-    HOMEBREW_BUNDLE_FILE="$DOTFILES_DIR/Brewfile" brew bundle cleanup || true
-
-    # Install all packages, apps, and App Store apps (no upgrades)
-    echo "Installing packages from Brewfile..."
-    HOMEBREW_BUNDLE_FILE="$DOTFILES_DIR/Brewfile" brew bundle --no-upgrade || echo "Some packages failed to install (see above). Continuing..."
-fi
-
-# Symlink dotfiles
 files=(
     .alias
     .vimrc
@@ -68,14 +47,57 @@ files=(
     .config/herdr/config.toml
 )
 
+count() { grep -c "^$1 " "$BREWFILE" || true; }
+
+echo "This will set up $HOME:"
 echo ""
-echo "Symlinking dotfiles to $HOME:"
+if [ "$SKIP_BREW" = false ]; then
+    echo "  Apps:     $BREWFILE ($(count brew) formulae, $(count cask) casks, $(count mas) App Store apps)"
+else
+    echo "  Apps:     skipped"
+fi
+[ "$SKIP_MACOS" = false ] && echo "  macOS:    defaults from macos.sh" || echo "  macOS:    skipped"
+[ "$SKIP_AGENTS" = false ] && echo "  Agents:   configs, hooks, skills and bin/" || echo "  Agents:   skipped"
+echo "  Dotfiles: existing files are backed up to .bak"
+printf "    %s\n" "${files[@]}"
 echo ""
-printf "  %s\n" "${files[@]}"
-echo ""
-read -p "Proceed? [y/N] " answer
+read -r -p "Proceed? [y/N] " answer || true
 [[ "$answer" =~ ^[Yy]$ ]] || exit 0
 
+if [ "$SKIP_BREW" = false ]; then
+    # Ask for sudo password upfront and keep session alive
+    echo "You will be prompted for your macOS password for Homebrew setup."
+    password_casks=$(grep '# Password prompt:' "$BREWFILE" | sed 's/.*cask "\([^"]*\)".*/\1/')
+    if [ -n "$password_casks" ]; then
+        echo "These casks will also prompt for your password during installation:"
+        echo "$password_casks" | while read -r c; do echo "  - $c"; done
+    fi
+    sudo -v
+    while true; do sudo -n true; sleep 60; kill -0 "$$" || exit; done 2>/dev/null &
+
+    # Install Homebrew if not present
+    if ! command -v brew &>/dev/null; then
+        echo "Installing Homebrew..."
+        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+        eval "$(/opt/homebrew/bin/brew shellenv)"
+    fi
+
+    # Homebrew refuses to load formulae from third-party taps until they are trusted
+    for tap in $(sed -n 's/^tap "\([^"]*\)".*/\1/p' "$BREWFILE"); do
+        brew tap "$tap" && brew trust --tap "$tap"
+    done
+
+    # A package dropped from the Brewfile stays installed and can clash with its replacement (agy vs antigravity-cli)
+    # Without --force, cleanup lists what it would remove and asks before removing anything
+    HOMEBREW_BUNDLE_FILE="$BREWFILE" brew bundle cleanup || true
+
+    # Install all packages, apps, and App Store apps (no upgrades)
+    echo "Installing packages from $BREWFILE..."
+    HOMEBREW_BUNDLE_FILE="$BREWFILE" brew bundle --no-upgrade || echo "Some packages failed to install (see above). Continuing..."
+fi
+
+# Symlink dotfiles
+echo ""
 for f in "${files[@]}"; do
     target="$HOME/$f"
     source="$DOTFILES_DIR/$f"
@@ -92,24 +114,6 @@ for f in "${files[@]}"; do
     ln -s "$source" "$target"
     echo "Linked $f"
 done
-
-# ── Personal binaries (bin/* -> ~/.local/bin/) ────────────────
-if [ -d "$DOTFILES_DIR/bin" ]; then
-    mkdir -p "$HOME/.local/bin"
-    for src in "$DOTFILES_DIR"/bin/*; do
-        [ -e "$src" ] || continue
-        name="$(basename "$src")"
-        target="$HOME/.local/bin/$name"
-        if [ -L "$target" ]; then
-            rm "$target"
-        elif [ -f "$target" ]; then
-            echo "Backing up $target to $target.bak"
-            mv "$target" "$target.bak"
-        fi
-        ln -s "$src" "$target"
-        echo "Linked bin/$name -> ~/.local/bin/$name"
-    done
-fi
 
 # ── dnsmasq ───────────────────────────────────────────────────
 brew_etc="${HOMEBREW_PREFIX:-/opt/homebrew}/etc"
@@ -175,180 +179,13 @@ git -C "$DOTFILES_DIR" config core.hooksPath hooks
 echo "Configured git hooks from hooks/"
 
 # ── mise tools ────────────────────────────────────────────────
-# Before the agent section: bun and node come only from mise.
+# Before install-agents.sh: bun and node come only from mise.
 # The node postinstall in mise config enables pnpm via corepack.
 if command -v mise &>/dev/null; then
     echo ""
     echo "Installing mise tools..."
     mise install
     eval "$(mise activate bash --shims)"
-fi
-
-# ── AI agent tool configs ─────────────────────────────────────
-echo ""
-echo "Installing AI agent tool configs..."
-
-# Sync Claude Code allowlist into Codex prefix rules
-if [ -f "$DOTFILES_DIR/scripts/sync-allowlist.ts" ]; then
-    if command -v bun &>/dev/null; then
-        bun "$DOTFILES_DIR/scripts/sync-allowlist.ts"
-    else
-        echo "Skipping allowlist sync (bun not found)"
-    fi
-fi
-
-# Shared agent instructions -> ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md, ~/.gemini/GEMINI.md (Antigravity reads only this one globally)
-mkdir -p "$HOME/.claude" "$HOME/.codex" "$HOME/.gemini"
-for pair in ".claude/CLAUDE.md" ".codex/AGENTS.md" ".gemini/GEMINI.md"; do
-    target="$HOME/$pair"
-    source="$DOTFILES_DIR/dotagents/AGENTS.md"
-    if [ -L "$target" ]; then
-        rm "$target"
-    elif [ -f "$target" ]; then
-        echo "Backing up $target to $target.bak"
-        mv "$target" "$target.bak"
-    fi
-    ln -s "$source" "$target"
-    echo "Linked dotagents/AGENTS.md -> ~/$pair"
-done
-
-# Claude Code settings
-target="$HOME/.claude/settings.json"
-source="$DOTFILES_DIR/dotclaude/settings.json"
-if [ -L "$target" ]; then
-    rm "$target"
-elif [ -f "$target" ]; then
-    echo "Backing up $target to $target.bak"
-    mv "$target" "$target.bak"
-fi
-ln -s "$source" "$target"
-echo "Linked dotclaude/settings.json -> ~/.claude/settings.json"
-
-# Claude Code keybindings
-target="$HOME/.claude/keybindings.json"
-source="$DOTFILES_DIR/dotclaude/keybindings.json"
-if [ -L "$target" ]; then
-    rm "$target"
-elif [ -f "$target" ]; then
-    echo "Backing up $target to $target.bak"
-    mv "$target" "$target.bak"
-fi
-ln -s "$source" "$target"
-echo "Linked dotclaude/keybindings.json -> ~/.claude/keybindings.json"
-
-# Claude Code status line script
-target="$HOME/.claude/statusline.sh"
-source="$DOTFILES_DIR/dotclaude/statusline.sh"
-if [ -L "$target" ]; then
-    rm "$target"
-elif [ -f "$target" ]; then
-    echo "Backing up $target to $target.bak"
-    mv "$target" "$target.bak"
-fi
-ln -s "$source" "$target"
-echo "Linked dotclaude/statusline.sh -> ~/.claude/statusline.sh"
-
-# Cross-agent custom skills: canonical in dotagents/skills/, symlinked into
-# both ~/.claude/skills/ (Claude scans here) and ~/.agents/skills/ (Codex
-# scans here natively). Per-skill symlinks so bunx skills-installed entries
-# coexist in the same directories.
-for agent_skills in "$HOME/.claude/skills" "$HOME/.agents/skills"; do
-    mkdir -p "$agent_skills"
-    # Handle prior whole-directory symlink left over from earlier installs
-    if [ -L "$agent_skills" ]; then
-        rm "$agent_skills"
-        mkdir "$agent_skills"
-    fi
-done
-for skill_dir in "$DOTFILES_DIR"/dotagents/skills/*/; do
-    skill_name="$(basename "$skill_dir")"
-    for agent_skills in "$HOME/.claude/skills" "$HOME/.agents/skills"; do
-        target="$agent_skills/$skill_name"
-        if [ -L "$target" ]; then
-            rm "$target"
-        elif [ -d "$target" ]; then
-            echo "Backing up $target to $target.bak"
-            mv "$target" "$target.bak"
-        fi
-        ln -s "$skill_dir" "$target"
-    done
-    echo "Linked skill: $skill_name (Claude + agents)"
-done
-
-# Shared agent hooks (Claude Code and Codex share dotagents/hooks/)
-hooks_source="$DOTFILES_DIR/dotagents/hooks"
-for pair in ".claude/hooks" ".codex/hooks"; do
-    target="$HOME/$pair"
-    if [ -L "$target" ]; then
-        rm "$target"
-    elif [ -d "$target" ]; then
-        echo "Backing up $target to $target.bak"
-        mv "$target" "$target.bak"
-    fi
-    ln -s "$hooks_source" "$target"
-    echo "Linked dotagents/hooks/ -> ~/$pair"
-done
-
-# Codex subagent definitions (per-agent model overrides)
-agents_target="$HOME/.codex/agents"
-if [ -L "$agents_target" ]; then
-    rm "$agents_target"
-elif [ -d "$agents_target" ]; then
-    echo "Backing up $agents_target to $agents_target.bak"
-    mv "$agents_target" "$agents_target.bak"
-fi
-ln -s "$DOTFILES_DIR/dotcodex/agents" "$agents_target"
-echo "Linked dotcodex/agents/ -> ~/.codex/agents"
-
-# Suggest installing enabled Claude Code plugins
-plugins=$(jq -r '.enabledPlugins // {} | to_entries[] | select(.value == true) | .key' "$DOTFILES_DIR/dotclaude/settings.json" 2>/dev/null)
-if [ -n "$plugins" ]; then
-    echo ""
-    echo "Claude Code plugins to install (run inside Claude Code):"
-    echo "$plugins" | while read -r plugin; do
-        echo "  /plugin install $plugin"
-    done
-fi
-
-# Codex config (merge, not symlink; Codex overwrites symlinks)
-# https://github.com/openai/codex/issues/11061
-codex_src="$DOTFILES_DIR/dotcodex/config.toml"
-codex_dst="$HOME/.codex/config.toml"
-codex_tmp="$(mktemp)"
-if [ ! -f "$codex_dst" ]; then
-    cp "$codex_src" "$codex_dst"
-    echo "Copied dotcodex/config.toml -> ~/.codex/config.toml"
-elif ! bun "$DOTFILES_DIR/scripts/merge-codex-config.ts" "$codex_src" "$codex_dst" > "$codex_tmp"; then
-    echo "Codex config merge failed; left ~/.codex/config.toml untouched"
-elif diff -q "$codex_tmp" "$codex_dst" >/dev/null 2>&1; then
-    echo "Skipped dotcodex/config.toml (unchanged)"
-else
-    cp "$codex_dst" "${codex_dst}.bak"
-    echo "Backing up $codex_dst to ${codex_dst}.bak"
-    cp "$codex_tmp" "$codex_dst"
-    echo "Merged dotcodex/config.toml -> ~/.codex/config.toml"
-fi
-rm -f "$codex_tmp"
-
-# Codex hooks (merge so app-managed hooks survive)
-"$DOTFILES_DIR/scripts/sync-codex-hooks.sh"
-"$DOTFILES_DIR/scripts/sync-antigravity-hooks.sh"
-
-# Codex allowlist rules (copy, not symlink)
-codex_rules_src="$DOTFILES_DIR/dotcodex/rules/default.rules"
-codex_rules_dst="$HOME/.codex/rules/default.rules"
-if [ -f "$codex_rules_src" ]; then
-    mkdir -p "$HOME/.codex/rules"
-    if [ -f "$codex_rules_dst" ] && diff -q "$codex_rules_src" "$codex_rules_dst" >/dev/null 2>&1; then
-        echo "Skipped dotcodex/rules/default.rules (unchanged)"
-    else
-        if [ -f "$codex_rules_dst" ] && [ ! -L "$codex_rules_dst" ]; then
-            cp "$codex_rules_dst" "${codex_rules_dst}.bak"
-            echo "Backing up $codex_rules_dst to ${codex_rules_dst}.bak"
-        fi
-        cp "$codex_rules_src" "$codex_rules_dst"
-        echo "Copied dotcodex/rules/default.rules -> ~/.codex/rules/default.rules"
-    fi
 fi
 
 # ── Google Japanese Input (copy, not symlink) ─────────────────
@@ -362,56 +199,19 @@ else
     echo "Skipped googleime/config1.db (already exists)"
 fi
 
-# ── Agent skills (skills.sh) ──────────────────────────────────
-# Source of truth: dotagents/skills.txt
-# One entry per line. Format:
-#   <owner>/<repo>           install all skills from repo
-#   <owner>/<repo>:<skill>   install one skill from repo
-skills_list="$DOTFILES_DIR/dotagents/skills.txt"
-if [ -f "$skills_list" ] && command -v bunx &>/dev/null; then
-    echo ""
-    echo "Installing skills.sh skills from skills.txt..."
-    while IFS= read -r line; do
-        [ -z "${line// /}" ] && continue
-        case "$line" in
-            \#*) continue ;;
-        esac
-        agent_flag=()
-        if [[ "$line" == *" @"* ]]; then
-            agent_flag=(-a "${line##* @}")
-            line="${line%% @*}"
-        fi
-        if [[ "$line" == *:* ]]; then
-            pkg="${line%%:*}"
-            skill="${line##*:}"
-            bunx skills add -g "$pkg" --skill "$skill" "${agent_flag[@]}" || echo "  Failed: $line"
-        else
-            bunx skills add -g "$line" "${agent_flag[@]}" || echo "  Failed: $line"
-        fi
-    done < "$skills_list"
+if [ "$SKIP_AGENTS" = false ]; then
+    bash "$DOTFILES_DIR/scripts/install-agents.sh"
 fi
 
 echo ""
 echo "Done."
 
 # Remind about apps that need manual installation
-manual=$(grep '^# Manual install:' "$DOTFILES_DIR/Brewfile" | sed 's/^# Manual install: //')
+manual=$(grep '^# Manual install:' "$BREWFILE" | sed 's/^# Manual install: //')
 if [ -n "$manual" ]; then
     echo ""
     echo "The following apps need manual installation:"
     echo "$manual" | while read -r app; do
         echo "  - $app"
     done
-fi
-
-if [ -f "$DOTFILES_DIR/scripts/setup-gog.sh" ]; then
-    echo ""
-    echo "Optional: Run ./scripts/setup-gog.sh to configure gog CLI (Gmail/Calendar access)"
-fi
-
-if [ ! -f "$HOME/.claude/personal.md" ]; then
-    echo ""
-    echo "Optional: Create ~/.claude/personal.md for semi-private context (identifiers,"
-    echo "          conventions, etc.). Auto-imported by Claude via @~/.claude/personal.md"
-    echo "          in dotagents/AGENTS.md."
 fi

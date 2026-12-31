@@ -82,6 +82,40 @@ install() {
   [ "$(readlink "$HOMEBREW_PREFIX/etc/dnsmasq.d/test.conf")" = "$REPO/dnsmasq/test.conf" ]
 }
 
+@test "--skip-agents links dotfiles but leaves agent dirs and bin alone" {
+  run bash "$REPO/install.sh" --skip-brew --skip-macos --skip-agents <<< "y"
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$(readlink "$HOME/.zshrc")" = "$REPO/.zshrc" ]
+  for d in .claude .codex .gemini .agents .local/bin; do
+    [ ! -e "$HOME/$d" ] || { echo "created: $d"; false; }
+  done
+}
+
+@test "declining the confirmation changes nothing, Homebrew included" {
+  printf 'brew "jq"\n' > "$HOME/.Brewfile"
+  for cmd in sudo brew; do
+    printf '#!/bin/bash\necho "%s $*" >> "$LOG"\n' "$cmd" > "$stubs/$cmd"
+    chmod +x "$stubs/$cmd"
+  done
+  run bash "$REPO/install.sh" <<< "n"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"$HOME/.Brewfile (1 formulae, 0 casks, 0 App Store apps)"* ]] || { echo "$output"; false; }
+  [ ! -e "$LOG" ]
+  [ "$(ls -A "$HOME")" = ".Brewfile" ]
+}
+
+@test "without ~/.Brewfile the repo's Brewfile is used" {
+  run bash "$REPO/install.sh" <<< "n"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"$REPO/Brewfile ("* ]] || { echo "$output"; false; }
+}
+
+@test "an unknown option stops before anything runs" {
+  run bash "$REPO/install.sh" --skip-agent <<< "y"
+  [ "$status" -eq 1 ]
+  [ -z "$(ls -A "$HOME")" ]
+}
+
 @test "rerun is safe" {
   install
   install

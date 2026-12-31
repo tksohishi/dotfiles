@@ -9,7 +9,7 @@ git clone git@github.com:tksohishi/dotfiles.git ~/.dotfiles
 ~/.dotfiles/install.sh
 ```
 
-This will:
+It shows what it will do and asks before changing anything. Then it will:
 
 1. Install Homebrew (if not already installed)
 2. Install all CLI tools, GUI apps, and App Store apps from the `Brewfile`
@@ -17,7 +17,17 @@ This will:
 4. Install AI agent tool configs (Claude Code, Codex)
 5. Remind about apps needing manual installation
 
-Use `--skip-brew` to skip Homebrew installation and only symlink files.
+Use `--skip-brew` to skip Homebrew installation and only symlink files, `--skip-macos` to leave macOS defaults alone, and `--skip-agents` to leave out the agent configs, hooks, skills and `bin/`.
+
+### A machine with its own app list
+
+Write the packages for that machine in `~/.Brewfile`. When that file exists, `install.sh` and `brew bundle` use it instead of the repo's `Brewfile`. Leave out `mas` lines if the machine has no Apple Account, and `mise` if it should not get the tools in `.config/mise/config.toml`.
+
+```shell
+git clone https://github.com/tksohishi/dotfiles.git ~/.dotfiles
+vim ~/.Brewfile
+~/.dotfiles/install.sh --skip-agents
+```
 
 ## What's managed
 

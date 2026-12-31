@@ -12,6 +12,7 @@
 export EDITOR=vim
 export CODEX_SANDBOX_NETWORK_DISABLED=0
 export HOMEBREW_BUNDLE_FILE=~/.dotfiles/Brewfile
+[ -f ~/.Brewfile ] && export HOMEBREW_BUNDLE_FILE=~/.Brewfile
 export CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1
 export GOPATH="$HOME/.local/share/go"
 export WRANGLER_CONFIG_DIR=.wrangler

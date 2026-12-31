@@ -1,0 +1,232 @@
+#!/bin/bash
+# Agent half of install.sh, which skips it with --skip-agents: personal
+# binaries, agent configs, hooks and skills. Needs bun on PATH (from mise).
+set -e
+
+DOTFILES_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+
+# ── Personal binaries (bin/* -> ~/.local/bin/) ────────────────
+if [ -d "$DOTFILES_DIR/bin" ]; then
+    mkdir -p "$HOME/.local/bin"
+    for src in "$DOTFILES_DIR"/bin/*; do
+        [ -e "$src" ] || continue
+        name="$(basename "$src")"
+        target="$HOME/.local/bin/$name"
+        if [ -L "$target" ]; then
+            rm "$target"
+        elif [ -f "$target" ]; then
+            echo "Backing up $target to $target.bak"
+            mv "$target" "$target.bak"
+        fi
+        ln -s "$src" "$target"
+        echo "Linked bin/$name -> ~/.local/bin/$name"
+    done
+fi
+
+# ── AI agent tool configs ─────────────────────────────────────
+echo ""
+echo "Installing AI agent tool configs..."
+
+# Sync Claude Code allowlist into Codex prefix rules
+if [ -f "$DOTFILES_DIR/scripts/sync-allowlist.ts" ]; then
+    if command -v bun &>/dev/null; then
+        bun "$DOTFILES_DIR/scripts/sync-allowlist.ts"
+    else
+        echo "Skipping allowlist sync (bun not found)"
+    fi
+fi
+
+# Shared agent instructions -> ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md, ~/.gemini/GEMINI.md (Antigravity reads only this one globally)
+mkdir -p "$HOME/.claude" "$HOME/.codex" "$HOME/.gemini"
+for pair in ".claude/CLAUDE.md" ".codex/AGENTS.md" ".gemini/GEMINI.md"; do
+    target="$HOME/$pair"
+    source="$DOTFILES_DIR/dotagents/AGENTS.md"
+    if [ -L "$target" ]; then
+        rm "$target"
+    elif [ -f "$target" ]; then
+        echo "Backing up $target to $target.bak"
+        mv "$target" "$target.bak"
+    fi
+    ln -s "$source" "$target"
+    echo "Linked dotagents/AGENTS.md -> ~/$pair"
+done
+
+# Claude Code settings
+target="$HOME/.claude/settings.json"
+source="$DOTFILES_DIR/dotclaude/settings.json"
+if [ -L "$target" ]; then
+    rm "$target"
+elif [ -f "$target" ]; then
+    echo "Backing up $target to $target.bak"
+    mv "$target" "$target.bak"
+fi
+ln -s "$source" "$target"
+echo "Linked dotclaude/settings.json -> ~/.claude/settings.json"
+
+# Claude Code keybindings
+target="$HOME/.claude/keybindings.json"
+source="$DOTFILES_DIR/dotclaude/keybindings.json"
+if [ -L "$target" ]; then
+    rm "$target"
+elif [ -f "$target" ]; then
+    echo "Backing up $target to $target.bak"
+    mv "$target" "$target.bak"
+fi
+ln -s "$source" "$target"
+echo "Linked dotclaude/keybindings.json -> ~/.claude/keybindings.json"
+
+# Claude Code status line script
+target="$HOME/.claude/statusline.sh"
+source="$DOTFILES_DIR/dotclaude/statusline.sh"
+if [ -L "$target" ]; then
+    rm "$target"
+elif [ -f "$target" ]; then
+    echo "Backing up $target to $target.bak"
+    mv "$target" "$target.bak"
+fi
+ln -s "$source" "$target"
+echo "Linked dotclaude/statusline.sh -> ~/.claude/statusline.sh"
+
+# Cross-agent custom skills: canonical in dotagents/skills/, symlinked into
+# both ~/.claude/skills/ (Claude scans here) and ~/.agents/skills/ (Codex
+# scans here natively). Per-skill symlinks so bunx skills-installed entries
+# coexist in the same directories.
+for agent_skills in "$HOME/.claude/skills" "$HOME/.agents/skills"; do
+    mkdir -p "$agent_skills"
+    # Handle prior whole-directory symlink left over from earlier installs
+    if [ -L "$agent_skills" ]; then
+        rm "$agent_skills"
+        mkdir "$agent_skills"
+    fi
+done
+for skill_dir in "$DOTFILES_DIR"/dotagents/skills/*/; do
+    skill_name="$(basename "$skill_dir")"
+    for agent_skills in "$HOME/.claude/skills" "$HOME/.agents/skills"; do
+        target="$agent_skills/$skill_name"
+        if [ -L "$target" ]; then
+            rm "$target"
+        elif [ -d "$target" ]; then
+            echo "Backing up $target to $target.bak"
+            mv "$target" "$target.bak"
+        fi
+        ln -s "$skill_dir" "$target"
+    done
+    echo "Linked skill: $skill_name (Claude + agents)"
+done
+
+# Shared agent hooks (Claude Code and Codex share dotagents/hooks/)
+hooks_source="$DOTFILES_DIR/dotagents/hooks"
+for pair in ".claude/hooks" ".codex/hooks"; do
+    target="$HOME/$pair"
+    if [ -L "$target" ]; then
+        rm "$target"
+    elif [ -d "$target" ]; then
+        echo "Backing up $target to $target.bak"
+        mv "$target" "$target.bak"
+    fi
+    ln -s "$hooks_source" "$target"
+    echo "Linked dotagents/hooks/ -> ~/$pair"
+done
+
+# Codex subagent definitions (per-agent model overrides)
+agents_target="$HOME/.codex/agents"
+if [ -L "$agents_target" ]; then
+    rm "$agents_target"
+elif [ -d "$agents_target" ]; then
+    echo "Backing up $agents_target to $agents_target.bak"
+    mv "$agents_target" "$agents_target.bak"
+fi
+ln -s "$DOTFILES_DIR/dotcodex/agents" "$agents_target"
+echo "Linked dotcodex/agents/ -> ~/.codex/agents"
+
+# Suggest installing enabled Claude Code plugins
+plugins=$(jq -r '.enabledPlugins // {} | to_entries[] | select(.value == true) | .key' "$DOTFILES_DIR/dotclaude/settings.json" 2>/dev/null)
+if [ -n "$plugins" ]; then
+    echo ""
+    echo "Claude Code plugins to install (run inside Claude Code):"
+    echo "$plugins" | while read -r plugin; do
+        echo "  /plugin install $plugin"
+    done
+fi
+
+# Codex config (merge, not symlink; Codex overwrites symlinks)
+# https://github.com/openai/codex/issues/11061
+codex_src="$DOTFILES_DIR/dotcodex/config.toml"
+codex_dst="$HOME/.codex/config.toml"
+codex_tmp="$(mktemp)"
+if [ ! -f "$codex_dst" ]; then
+    cp "$codex_src" "$codex_dst"
+    echo "Copied dotcodex/config.toml -> ~/.codex/config.toml"
+elif ! bun "$DOTFILES_DIR/scripts/merge-codex-config.ts" "$codex_src" "$codex_dst" > "$codex_tmp"; then
+    echo "Codex config merge failed; left ~/.codex/config.toml untouched"
+elif diff -q "$codex_tmp" "$codex_dst" >/dev/null 2>&1; then
+    echo "Skipped dotcodex/config.toml (unchanged)"
+else
+    cp "$codex_dst" "${codex_dst}.bak"
+    echo "Backing up $codex_dst to ${codex_dst}.bak"
+    cp "$codex_tmp" "$codex_dst"
+    echo "Merged dotcodex/config.toml -> ~/.codex/config.toml"
+fi
+rm -f "$codex_tmp"
+
+# Codex hooks (merge so app-managed hooks survive)
+"$DOTFILES_DIR/scripts/sync-codex-hooks.sh"
+"$DOTFILES_DIR/scripts/sync-antigravity-hooks.sh"
+
+# Codex allowlist rules (copy, not symlink)
+codex_rules_src="$DOTFILES_DIR/dotcodex/rules/default.rules"
+codex_rules_dst="$HOME/.codex/rules/default.rules"
+if [ -f "$codex_rules_src" ]; then
+    mkdir -p "$HOME/.codex/rules"
+    if [ -f "$codex_rules_dst" ] && diff -q "$codex_rules_src" "$codex_rules_dst" >/dev/null 2>&1; then
+        echo "Skipped dotcodex/rules/default.rules (unchanged)"
+    else
+        if [ -f "$codex_rules_dst" ] && [ ! -L "$codex_rules_dst" ]; then
+            cp "$codex_rules_dst" "${codex_rules_dst}.bak"
+            echo "Backing up $codex_rules_dst to ${codex_rules_dst}.bak"
+        fi
+        cp "$codex_rules_src" "$codex_rules_dst"
+        echo "Copied dotcodex/rules/default.rules -> ~/.codex/rules/default.rules"
+    fi
+fi
+
+# ── Agent skills (skills.sh) ──────────────────────────────────
+# Source of truth: dotagents/skills.txt
+# One entry per line. Format:
+#   <owner>/<repo>           install all skills from repo
+#   <owner>/<repo>:<skill>   install one skill from repo
+skills_list="$DOTFILES_DIR/dotagents/skills.txt"
+if [ -f "$skills_list" ] && command -v bunx &>/dev/null; then
+    echo ""
+    echo "Installing skills.sh skills from skills.txt..."
+    while IFS= read -r line; do
+        [ -z "${line// /}" ] && continue
+        case "$line" in
+            \#*) continue ;;
+        esac
+        agent_flag=()
+        if [[ "$line" == *" @"* ]]; then
+            agent_flag=(-a "${line##* @}")
+            line="${line%% @*}"
+        fi
+        if [[ "$line" == *:* ]]; then
+            pkg="${line%%:*}"
+            skill="${line##*:}"
+            bunx skills add -g "$pkg" --skill "$skill" "${agent_flag[@]}" || echo "  Failed: $line"
+        else
+            bunx skills add -g "$line" "${agent_flag[@]}" || echo "  Failed: $line"
+        fi
+    done < "$skills_list"
+fi
+
+if [ -f "$DOTFILES_DIR/scripts/setup-gog.sh" ]; then
+    echo ""
+    echo "Optional: Run ./scripts/setup-gog.sh to configure gog CLI (Gmail/Calendar access)"
+fi
+
+if [ ! -f "$HOME/.claude/personal.md" ]; then
+    echo ""
+    echo "Optional: Create ~/.claude/personal.md for semi-private context (identifiers,"
+    echo "          conventions, etc.). Auto-imported by Claude via @~/.claude/personal.md"
+    echo "          in dotagents/AGENTS.md."
+fi
